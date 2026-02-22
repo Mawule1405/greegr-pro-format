@@ -18,7 +18,7 @@ class DBHelper {
     String path = join(await getDatabasesPath(), 'geegr_pro.db');
     return await openDatabase(
       path,
-      version: 1,
+      version: 2,
       onCreate: (db, version) async {
         // Table Articles
         await db.execute('''
@@ -64,9 +64,22 @@ class DBHelper {
             FOREIGN KEY (articleId) REFERENCES articles (id)
           )
         ''');
+
+        // --- NOUVELLE TABLE : Company ---
+        await db.execute('''
+          CREATE TABLE company(
+            id INTEGER PRIMARY KEY CHECK (id = 1), -- Force une seule ligne
+            name TEXT,
+            subtitle TEXT,
+            managerName TEXT,
+            phone TEXT,
+            countryCode TEXT,
+            logoPath TEXT,
+            headerImage1 TEXT,
+            headerImage2 TEXT
+          )
+        ''');
       },
     );
   }
-
-  
 }

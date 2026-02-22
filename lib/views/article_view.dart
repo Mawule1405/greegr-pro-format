@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/article.dart';
 import '../services/article_service.dart';
+import '../themes/app_colors.dart'; // Import de ta classe centralisée
 
 class ArticleView extends StatefulWidget {
   const ArticleView({super.key});
@@ -13,10 +14,6 @@ class ArticleViewState extends State<ArticleView> {
   final ArticleService _articleService = ArticleService();
   List<Article> _articles = [];
   String _searchQuery = "";
-
-  // Couleurs identiques à ClientView pour la cohérence
-  static const Color geegrGold = Color(0xFFE2B04E);
-  static const Color geegrGrey = Color(0xFF6F767D);
 
   @override
   void initState() {
@@ -31,7 +28,6 @@ class ArticleViewState extends State<ArticleView> {
     if (mounted) setState(() => _articles = data);
   }
 
-  // Cette méthode sera appelée par le bouton flottant de HomeScreen
   void showArticleForm({Article? article}) {
     final designationCtrl = TextEditingController(text: article?.designation);
     final prixCtrl =
@@ -50,7 +46,7 @@ class ArticleViewState extends State<ArticleView> {
               controller: designationCtrl,
               decoration: const InputDecoration(
                 labelText: "Désignation",
-                prefixIcon: Icon(Icons.inventory, color: geegrGold),
+                prefixIcon: Icon(Icons.inventory, color: AppColors.primaryGreen), // Changé en primaryGreen ou geegrGold selon ta classe
               ),
             ),
             const SizedBox(height: 10),
@@ -60,7 +56,7 @@ class ArticleViewState extends State<ArticleView> {
                   const TextInputType.numberWithOptions(decimal: true),
               decoration: const InputDecoration(
                 labelText: "Prix Unitaire",
-                prefixIcon: Icon(Icons.payments, color: geegrGold),
+                prefixIcon: Icon(Icons.payments, color: AppColors.primaryGreen), // Utilisation AppColors
               ),
             ),
           ],
@@ -71,7 +67,7 @@ class ArticleViewState extends State<ArticleView> {
               child:
                   const Text("Annuler", style: TextStyle(color: Colors.red))),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: geegrGold),
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.primaryGreen), // Utilisation AppColors
             onPressed: () async {
               final designation = designationCtrl.text.trim();
               final prix = double.tryParse(prixCtrl.text.trim()) ?? 0.0;
@@ -122,9 +118,8 @@ class ArticleViewState extends State<ArticleView> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      // --- ZONE DE RECHERCHE IDENTIQUE À CLIENTVIEW ---
       appBar: AppBar(
-        backgroundColor: geegrGrey,
+        backgroundColor: AppColors.textDark, // Utilisation de textDark (ex geegrGrey)
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(30),
           child: Padding(
@@ -136,7 +131,7 @@ class ArticleViewState extends State<ArticleView> {
               },
               decoration: InputDecoration(
                 hintText: "Rechercher...",
-                fillColor: Colors.white,
+                fillColor: AppColors.surface, // Utilisation de surface (blanc)
                 filled: true,
                 prefixIcon: const Icon(Icons.search),
                 border:
@@ -162,7 +157,7 @@ class ArticleViewState extends State<ArticleView> {
                       borderRadius: BorderRadius.circular(10)),
                   child: ListTile(
                     leading: const CircleAvatar(
-                      backgroundColor: geegrGrey,
+                      backgroundColor: AppColors.textDark, // Utilisation AppColors
                       child: Icon(Icons.shopping_bag,
                           color: Colors.white, size: 20),
                     ),

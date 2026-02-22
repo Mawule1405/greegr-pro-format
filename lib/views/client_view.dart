@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/client.dart';
 import '../services/client_service.dart';
+import '../themes/app_colors.dart'; // Import de la centralisation des couleurs
 
 class ClientView extends StatefulWidget {
   const ClientView({super.key});
@@ -13,9 +14,6 @@ class ClientViewState extends State<ClientView> {
   final ClientService _clientService = ClientService();
   List<Client> _clients = [];
   String _searchQuery = "";
-
-  static const Color geegrGold = Color(0xFFE2B04E);
-  static const Color geegrGrey = Color(0xFF6F767D);
 
   @override
   void initState() {
@@ -107,20 +105,34 @@ class ClientViewState extends State<ClientView> {
           children: [
             TextField(
                 controller: nameCtrl,
-                decoration: const InputDecoration(labelText: "Nom complet")),
+                decoration: const InputDecoration(
+                  labelText: "Nom complet",
+                  labelStyle: TextStyle(color: AppColors.textDark),
+                  focusedBorder: UnderlineInputBorder(
+                    borderSide: BorderSide(color: AppColors.primaryGreen),
+                  ),
+                )),
             const SizedBox(height: 10),
             TextField(
                 controller: phoneCtrl,
                 keyboardType: TextInputType.phone,
-                decoration: const InputDecoration(labelText: "Téléphone")),
+                decoration: const InputDecoration(
+                  labelText: "Téléphone",
+                  labelStyle: TextStyle(color: AppColors.textDark),
+                  focusedBorder: UnderlineInputBorder(
+                    borderSide: BorderSide(color: AppColors.primaryGreen),
+                  ),
+                )),
           ],
         ),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text("Annuler")),
+              child:
+                  const Text("Annuler", style: TextStyle(color: Colors.grey))),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: geegrGold),
+            style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primaryGreen),
             onPressed: () async {
               if (nameCtrl.text.isEmpty) return;
               await _clientService.save(Client(
@@ -160,7 +172,7 @@ class ClientViewState extends State<ClientView> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: geegrGrey,
+        backgroundColor: AppColors.textDark, // Utilisation du gris anthracite
         elevation: 0,
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(20),
@@ -173,9 +185,10 @@ class ClientViewState extends State<ClientView> {
               },
               decoration: InputDecoration(
                 hintText: "Rechercher un client...",
-                fillColor: Colors.white,
+                fillColor: AppColors.surface, // Utilisation du blanc cassé
                 filled: true,
-                prefixIcon: const Icon(Icons.search, color: geegrGold),
+                prefixIcon:
+                    const Icon(Icons.search, color: AppColors.primaryGreen),
                 contentPadding: const EdgeInsets.symmetric(vertical: 0),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
@@ -187,12 +200,14 @@ class ClientViewState extends State<ClientView> {
         ),
       ),
       floatingActionButton: FloatingActionButton(
-        backgroundColor: geegrGold,
+        backgroundColor: AppColors.primaryGreen, // Utilisation du vert Taurus
         onPressed: () => showClientForm(),
         child: const Icon(Icons.add, color: Colors.white),
       ),
       body: _clients.isEmpty
-          ? const Center(child: Text("Aucun client trouvé"))
+          ? const Center(
+              child: Text("Aucun client trouvé",
+                  style: TextStyle(color: AppColors.textDark)))
           : ListView.builder(
               padding: const EdgeInsets.only(top: 10, bottom: 80),
               itemCount: _clients.length,
@@ -211,9 +226,10 @@ class ClientViewState extends State<ClientView> {
                         width: 45,
                         height: 45,
                         decoration: BoxDecoration(
-                          color: geegrGold.withOpacity(0.1),
+                          color: AppColors.primaryGreen.withOpacity(0.1),
                           shape: BoxShape.circle,
-                          border: Border.all(color: geegrGold, width: 1),
+                          border: Border.all(
+                              color: AppColors.primaryGreen, width: 1),
                         ),
                         child: Center(
                           child: Text(
@@ -221,7 +237,7 @@ class ClientViewState extends State<ClientView> {
                                 ? client.name[0].toUpperCase()
                                 : "?",
                             style: const TextStyle(
-                                color: geegrGold,
+                                color: AppColors.primaryGreen,
                                 fontWeight: FontWeight.bold,
                                 fontSize: 18),
                           ),
@@ -230,13 +246,16 @@ class ClientViewState extends State<ClientView> {
                       title: Text(
                         client.name,
                         style: const TextStyle(
-                            fontWeight: FontWeight.bold, fontSize: 15),
+                            fontWeight: FontWeight.bold,
+                            fontSize: 15,
+                            color: AppColors.textDark),
                       ),
                       subtitle: Row(
                         children: [
                           const Icon(Icons.phone, size: 12, color: Colors.grey),
                           const SizedBox(width: 5),
-                          Text(client.phoneNumber),
+                          Text(client.phoneNumber,
+                              style: const TextStyle(color: Colors.grey)),
                         ],
                       ),
                       trailing: Row(

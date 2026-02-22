@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'package:geegr_pro_format/services/pdf_service.dart';
-import 'package:geegr_pro_format/services/client_service.dart';
-import 'package:geegr_pro_format/services/article_service.dart';
-import 'package:geegr_pro_format/services/facture_service.dart';
-import 'package:geegr_pro_format/services/achat_service.dart';
+import 'package:taurus_pro_format/themes/app_colors.dart'; // Importation cruciale
+import 'package:taurus_pro_format/services/pdf_service.dart';
+import 'package:taurus_pro_format/services/client_service.dart';
+import 'package:taurus_pro_format/services/article_service.dart';
+import 'package:taurus_pro_format/services/facture_service.dart';
+import 'package:taurus_pro_format/services/achat_service.dart';
 import '../models/facture.dart';
 import '../models/article.dart';
 import '../models/client.dart';
@@ -27,8 +28,7 @@ class FactureDetailView extends StatefulWidget {
 }
 
 class _FactureDetailViewState extends State<FactureDetailView> {
-  static const Color geegrGold = Color(0xFFE2B04E);
-  static const Color geegrGrey = Color(0xFF6F767D);
+  // Les constantes locales ont été supprimées au profit de AppColors
 
   final ClientService _clientService = ClientService();
   final ArticleService _articleService = ArticleService();
@@ -131,33 +131,40 @@ class _FactureDetailViewState extends State<FactureDetailView> {
       initialDate: widget.facture.date,
       firstDate: DateTime(2000),
       lastDate: DateTime(2101),
+      builder: (context, child) {
+        return Theme(
+          data: Theme.of(context).copyWith(
+            colorScheme: const ColorScheme.light(
+              primary: AppColors.primaryGreen,
+              onPrimary: Colors.white,
+              onSurface: AppColors.textDark,
+            ),
+          ),
+          child: child!,
+        );
+      },
     );
     if (picked != null) {
       setState(() => widget.facture.date = picked);
     }
   }
 
-  // --- LOGIQUE DE SAUVEGARDE CORRIGÉE ---
   Future<void> _sauvegarderDonnees() async {
     _calculerTotaux();
 
-    // 1. Gestion du Client (Éviter les doublons d'ID pour un même nom)
     String nomSaisi = nameController.text.trim().isEmpty
         ? "Client Passage"
         : nameController.text.trim();
     Client? clientFinal;
 
     try {
-      // On cherche si le client existe déjà par son NOM
       clientFinal = _clientsBD
           .firstWhere((c) => c.name.toLowerCase() == nomSaisi.toLowerCase());
-      // Si trouvé, on met à jour son téléphone au cas où
       clientFinal = Client(
           id: clientFinal.id,
           name: nomSaisi,
           phoneNumber: phoneController.text.trim());
     } catch (e) {
-      // Nouveau client
       clientFinal = Client(
         id: "CLT-${DateTime.now().millisecondsSinceEpoch}",
         name: nomSaisi,
@@ -165,12 +172,10 @@ class _FactureDetailViewState extends State<FactureDetailView> {
       );
     }
 
-    // Sauvegarde silencieuse du client (update ou insert)
     try {
       await _clientService.save(clientFinal);
     } catch (_) {}
 
-    // 2. Gestion des Articles et Achats
     List<Achat> nouveauxAchats = [];
     for (var ligne in lignes) {
       String desig = ligne.designationController.text.trim();
@@ -202,7 +207,6 @@ class _FactureDetailViewState extends State<FactureDetailView> {
       ));
     }
 
-    // 3. Mise à jour de la Facture
     widget.facture.totalAchat = totalAchats;
     widget.facture.mainDoeuvre =
         double.tryParse(mainDoeuvreController.text) ?? 0;
@@ -212,13 +216,12 @@ class _FactureDetailViewState extends State<FactureDetailView> {
     await _factureService.save(widget.facture);
     await _achatService.sauvegarderPlusieurs(nouveauxAchats);
 
-    // Rafraîchir la liste des clients pour la prochaine fois
     _clientsBD = await _clientService.fetchAll();
 
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
           content: Text("Enregistrement réussi"),
-          backgroundColor: Colors.green));
+          backgroundColor: AppColors.primaryGreen));
     }
   }
 
@@ -246,16 +249,18 @@ class _FactureDetailViewState extends State<FactureDetailView> {
   Widget build(BuildContext context) {
     if (_isLoading)
       return const Scaffold(
-          body: Center(child: CircularProgressIndicator(color: geegrGold)));
+          body: Center(
+              child: CircularProgressIndicator(color: AppColors.primaryGreen)));
 
     return Scaffold(
+      backgroundColor: AppColors.background,
       appBar: AppBar(
         title: const Text("MODIFIER LA FACTURE",
             style: TextStyle(
                 color: Colors.white,
                 fontSize: 16,
                 fontWeight: FontWeight.bold)),
-        backgroundColor: geegrGrey,
+        backgroundColor: AppColors.primaryGreen,
         iconTheme: const IconThemeData(color: Colors.white),
         actions: [
           IconButton(
@@ -281,9 +286,11 @@ class _FactureDetailViewState extends State<FactureDetailView> {
             const SizedBox(height: 10),
             TextButton.icon(
               onPressed: _ajouterLigne,
-              icon: const Icon(Icons.add_circle, color: geegrGold),
+              icon: const Icon(Icons.add_circle, color: AppColors.primaryGreen),
               label: const Text("Ajouter une ligne d'achat",
-                  style: TextStyle(color: geegrGold)),
+                  style: TextStyle(
+                      color: AppColors.primaryGreen,
+                      fontWeight: FontWeight.bold)),
             ),
             const SizedBox(height: 20),
             _buildSummarySection(),
@@ -297,15 +304,17 @@ class _FactureDetailViewState extends State<FactureDetailView> {
     return Container(
       padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
-          color: geegrGold.withOpacity(0.1),
+          color: AppColors.primaryGreen.withOpacity(0.05),
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: geegrGold.withOpacity(0.4))),
+          border: Border.all(color: AppColors.primaryGreen.withOpacity(0.2))),
       child: TextField(
         controller: travailController,
         maxLines: 2,
+        style: const TextStyle(fontWeight: FontWeight.w500),
         decoration: const InputDecoration(
           labelText: "TRAVAIL À RÉALISER (OBJET)",
-          labelStyle: TextStyle(color: geegrGrey, fontWeight: FontWeight.bold),
+          labelStyle:
+              TextStyle(color: AppColors.textDark, fontWeight: FontWeight.bold),
           border: OutlineInputBorder(),
           filled: true,
           fillColor: Colors.white,
@@ -318,10 +327,12 @@ class _FactureDetailViewState extends State<FactureDetailView> {
     return Container(
       padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.grey.shade300),
-      ),
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: Colors.grey.shade300),
+          boxShadow: [
+            BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 10)
+          ]),
       child: Column(
         children: [
           Row(
@@ -329,17 +340,18 @@ class _FactureDetailViewState extends State<FactureDetailView> {
             children: [
               Text("N° : ${widget.facture.number}",
                   style: const TextStyle(
-                      fontWeight: FontWeight.bold, color: geegrGrey)),
+                      fontWeight: FontWeight.bold, color: AppColors.textDark)),
               InkWell(
                 onTap: _choisirDate,
                 child: Row(
                   children: [
                     const Icon(Icons.calendar_today,
-                        size: 14, color: geegrGold),
+                        size: 14, color: AppColors.primaryGreen),
                     const SizedBox(width: 5),
                     Text(DateFormat('dd/MM/yyyy').format(widget.facture.date),
                         style: const TextStyle(
-                            color: geegrGrey, fontWeight: FontWeight.bold)),
+                            color: AppColors.textDark,
+                            fontWeight: FontWeight.bold)),
                   ],
                 ),
               ),
@@ -363,7 +375,8 @@ class _FactureDetailViewState extends State<FactureDetailView> {
                 onChanged: (val) => nameController.text = val,
                 decoration: const InputDecoration(
                     labelText: "Nom du Client",
-                    prefixIcon: Icon(Icons.person, color: geegrGold),
+                    prefixIcon:
+                        Icon(Icons.person, color: AppColors.primaryGreen),
                     border: OutlineInputBorder()),
               );
             },
@@ -374,7 +387,7 @@ class _FactureDetailViewState extends State<FactureDetailView> {
             keyboardType: TextInputType.phone,
             decoration: const InputDecoration(
                 labelText: "Téléphone Client",
-                prefixIcon: Icon(Icons.phone, color: geegrGold),
+                prefixIcon: Icon(Icons.phone, color: AppColors.primaryGreen),
                 border: OutlineInputBorder()),
           ),
         ],
@@ -384,8 +397,11 @@ class _FactureDetailViewState extends State<FactureDetailView> {
 
   Widget _buildTableHead() {
     return Container(
-      color: geegrGrey,
-      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 5),
+      decoration: const BoxDecoration(
+          color: AppColors.primaryGreen,
+          borderRadius: BorderRadius.only(
+              topLeft: Radius.circular(8), topRight: Radius.circular(8))),
+      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
       child: const Row(
         children: [
           Expanded(
@@ -412,8 +428,7 @@ class _FactureDetailViewState extends State<FactureDetailView> {
 
   Widget _buildEditableRow(LigneFacture ligne, int index) {
     return Container(
-      decoration: const BoxDecoration(
-          border: Border(bottom: BorderSide(color: Colors.grey, width: 0.5))),
+      color: index % 2 == 0 ? Colors.white : AppColors.background,
       child: Row(
         children: [
           Expanded(
@@ -473,11 +488,15 @@ class _FactureDetailViewState extends State<FactureDetailView> {
     return Align(
       alignment: Alignment.centerRight,
       child: Container(
-        width: 250,
+        width: 260,
         padding: const EdgeInsets.all(15),
         decoration: BoxDecoration(
-            color: Colors.grey.shade100,
-            borderRadius: BorderRadius.circular(8)),
+            color: Colors.white,
+            border: Border.all(color: Colors.grey.shade200),
+            borderRadius: BorderRadius.circular(12),
+            boxShadow: [
+              BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10)
+            ]),
         child: Column(
           children: [
             _rowSummary("Total Achats:", "${totalAchats.toInt()} F"),
@@ -485,7 +504,8 @@ class _FactureDetailViewState extends State<FactureDetailView> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text("Main d'œuvre:"),
+                const Text("Main d'œuvre:",
+                    style: TextStyle(fontWeight: FontWeight.w500)),
                 SizedBox(
                     width: 100,
                     child: TextField(
@@ -494,12 +514,13 @@ class _FactureDetailViewState extends State<FactureDetailView> {
                         keyboardType: TextInputType.number,
                         onChanged: (v) => _calculerTotaux(),
                         style: const TextStyle(
-                            fontWeight: FontWeight.bold, color: geegrGold))),
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.primaryGreen))),
               ],
             ),
             const Divider(height: 30),
             _rowSummary("TOTAL GÉNÉRAL:", "${totalGeneral.toInt()} F",
-                isBold: true, color: geegrGold),
+                isBold: true, color: AppColors.primaryGreen),
           ],
         ),
       ),
@@ -513,11 +534,12 @@ class _FactureDetailViewState extends State<FactureDetailView> {
       children: [
         Text(label,
             style: TextStyle(
-                fontWeight: isBold ? FontWeight.bold : FontWeight.normal)),
+                fontWeight: isBold ? FontWeight.bold : FontWeight.normal,
+                fontSize: isBold ? 15 : 14)),
         Text(value,
             style: TextStyle(
                 fontWeight: FontWeight.bold,
-                color: color ?? Colors.black,
+                color: color ?? AppColors.textDark,
                 fontSize: isBold ? 18 : 14)),
       ],
     );

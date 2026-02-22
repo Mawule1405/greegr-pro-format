@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
-import 'package:geegr_pro_format/views/facture_detail_view.dart';
-import 'package:geegr_pro_format/services/facture_service.dart';
+import 'package:taurus_pro_format/views/facture_detail_view.dart';
+import 'package:taurus_pro_format/services/facture_service.dart';
+import 'package:taurus_pro_format/themes/app_colors.dart'; // Import de ta centralisation
 import '../models/facture.dart';
 
 class FactureView extends StatefulWidget {
   final List<Facture> factures;
-  final Color activeColor;
+  final Color
+      activeColor; // On garde le paramètre pour la flexibilité, mais on priorise AppColors
 
   const FactureView(
       {super.key, required this.factures, required this.activeColor});
@@ -17,8 +19,7 @@ class FactureView extends StatefulWidget {
 class _FactureViewState extends State<FactureView> {
   final FactureService _factureService = FactureService();
 
-  // --- ÉTAT LOCAL ---
-  late List<Facture> _facturesLocales; // Liste synchronisée avec la BDD
+  late List<Facture> _facturesLocales;
   String _searchQuery = "";
   DateTime? _selectedDate;
   bool _isSyncing = false;
@@ -26,26 +27,25 @@ class _FactureViewState extends State<FactureView> {
   @override
   void initState() {
     super.initState();
-    // On initialise avec les données reçues, mais on va gérer notre propre liste
     _facturesLocales = List.from(widget.factures);
   }
 
-  // --- LOGIQUE DE RAFRAÎCHISSEMENT ---
   Future<void> _chargerFactures() async {
     setState(() => _isSyncing = true);
     try {
       final nouvellesFactures = await _factureService.fetchAll();
-      setState(() {
-        _facturesLocales = nouvellesFactures;
-        _isSyncing = false;
-      });
+      if (mounted) {
+        setState(() {
+          _facturesLocales = nouvellesFactures;
+          _isSyncing = false;
+        });
+      }
     } catch (e) {
-      setState(() => _isSyncing = false);
+      if (mounted) setState(() => _isSyncing = false);
       debugPrint("Erreur lors du rafraîchissement : $e");
     }
   }
 
-  // Filtrage combiné (Nom + Date) basé sur la liste locale
   List<Facture> get _filteredFactures {
     return _facturesLocales.where((fac) {
       final matchesName =
@@ -68,58 +68,62 @@ class _FactureViewState extends State<FactureView> {
       children: [
         // --- ZONE DE RECHERCHE ET FILTRE ---
         Container(
-          color: const Color(0xFF6F767D), // geegrGrey
-          padding: const EdgeInsets.fromLTRB(10, 15, 10, 15),
+          color:
+              AppColors.textDark, // Utilisation de AppColors (Gris Anthracite)
+          padding: const EdgeInsets.fromLTRB(15, 15, 15, 20),
           child: Row(
             children: [
               Expanded(
                 child: TextField(
                   onChanged: (value) => setState(() => _searchQuery = value),
                   decoration: InputDecoration(
-                    hintText: "Rechercher par nom ou N°...",
-                    prefixIcon: Icon(Icons.search, color: widget.activeColor),
-                    fillColor: Colors.white,
+                    hintText: "Rechercher une facture...",
+                    prefixIcon:
+                        Icon(Icons.search, color: AppColors.primaryGreen),
+                    fillColor: AppColors.surface,
                     filled: true,
                     isDense: true,
                     border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(12),
                       borderSide: BorderSide.none,
                     ),
                   ),
                 ),
               ),
-              const SizedBox(width: 10),
-              IconButton(
-                onPressed: _pickDate,
-                icon: Icon(
-                  _selectedDate == null
-                      ? Icons.calendar_today
-                      : Icons.event_available,
-                  color:
-                      _selectedDate == null ? Colors.white : widget.activeColor,
-                ),
-                tooltip: "Filtrer par date",
+              const SizedBox(width: 8),
+              // Bouton Calendrier
+              _buildFilterIcon(
+                icon: _selectedDate == null
+                    ? Icons.calendar_today
+                    : Icons.event_available,
+                color: _selectedDate == null
+                    ? Colors.white
+                    : AppColors.primaryGreen,
+                onTap: _pickDate,
+                badge: _selectedDate != null,
               ),
-              if (_selectedDate != null)
-                IconButton(
-                  onPressed: () => setState(() => _selectedDate = null),
-                  icon: const Icon(Icons.close, color: Colors.redAccent),
-                  tooltip: "Effacer la date",
+              if (_selectedDate != null) ...[
+                const SizedBox(width: 8),
+                _buildFilterIcon(
+                  icon: Icons.close,
+                  color: Colors.redAccent,
+                  onTap: () => setState(() => _selectedDate = null),
                 ),
+              ]
             ],
           ),
         ),
 
-        // --- LISTE DES FACTURES AVEC PULL-TO-REFRESH ---
+        // --- LISTE DES FACTURES ---
         Expanded(
           child: RefreshIndicator(
             onRefresh: _chargerFactures,
-            color: widget.activeColor,
+            color: AppColors.primaryGreen,
             child: _filteredFactures.isEmpty
                 ? _buildEmptyState()
                 : ListView.builder(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 14, vertical: 12),
+                        horizontal: 12, vertical: 10),
                     itemCount: _filteredFactures.length,
                     itemBuilder: (context, index) {
                       final fac = _filteredFactures[index];
@@ -132,22 +136,51 @@ class _FactureViewState extends State<FactureView> {
     );
   }
 
+  // Petit Helper pour les icônes de filtre
+  Widget _buildFilterIcon(
+      {required IconData icon,
+      required Color color,
+      required VoidCallback onTap,
+      bool badge = false}) {
+    return Stack(
+      children: [
+        IconButton(
+          onPressed: onTap,
+          icon: Icon(icon, color: color),
+        ),
+        if (badge)
+          Positioned(
+            right: 8,
+            top: 8,
+            child: Container(
+              width: 8,
+              height: 8,
+              decoration: const BoxDecoration(
+                  color: Colors.orange, shape: BoxShape.circle),
+            ),
+          )
+      ],
+    );
+  }
+
   Widget _buildEmptyState() {
     return SingleChildScrollView(
       physics: const AlwaysScrollableScrollPhysics(),
-      child: Container(
-        height: MediaQuery.of(context).size.height * 0.6,
-        alignment: Alignment.center,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.search_off, size: 60, color: Colors.grey.shade400),
-            const SizedBox(height: 10),
-            const Text(
-              "Aucune facture trouvée.",
-              style: TextStyle(color: Colors.grey, fontStyle: FontStyle.italic),
-            ),
-          ],
+      child: SizedBox(
+        height: MediaQuery.of(context).size.height * 0.5,
+        child: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.receipt_long_outlined,
+                  size: 70, color: Colors.grey.withOpacity(0.3)),
+              const SizedBox(height: 15),
+              const Text(
+                "Aucune facture disponible",
+                style: TextStyle(color: Colors.grey, fontSize: 16),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -155,96 +188,104 @@ class _FactureViewState extends State<FactureView> {
 
   Widget _buildFactureCard(BuildContext context, Facture fac) {
     return Card(
-      elevation: 2,
-      margin: const EdgeInsets.only(bottom: 8),
+      elevation: 0,
+      margin: const EdgeInsets.only(bottom: 12),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(10),
-        side: BorderSide(color: Colors.grey.shade200, width: 1),
+        borderRadius: BorderRadius.circular(15),
+        side: BorderSide(color: Colors.grey.shade200),
       ),
-      child: Column(
-        children: [
-          ListTile(
-            contentPadding: const EdgeInsets.all(12),
-            leading: Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: widget.activeColor.withOpacity(0.1),
-                shape: BoxShape.circle,
+      child: InkWell(
+        // Rendre toute la carte cliquable pour voir les détails
+        borderRadius: BorderRadius.circular(15),
+        onTap: () => _openDetails(fac),
+        child: Column(
+          children: [
+            ListTile(
+              contentPadding: const EdgeInsets.all(15),
+              leading: Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: AppColors.primaryGreen.withOpacity(0.1),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(Icons.description,
+                    color: AppColors.primaryGreen, size: 28),
               ),
-              child:
-                  Icon(Icons.receipt_long, color: widget.activeColor, size: 30),
-            ),
-            title: Text(fac.number,
-                style:
-                    const TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
-            subtitle: Padding(
-              padding: const EdgeInsets.only(top: 8.0),
-              child: Text(
-                "${fac.title}\n📅 ${fac.date.day}/${fac.date.month}/${fac.date.year}",
-                style: TextStyle(color: Colors.grey.shade700, height: 1.4),
+              title: Text(fac.number,
+                  style: const TextStyle(
+                      fontWeight: FontWeight.bold, fontSize: 16)),
+              subtitle: Text(
+                "${fac.title}\n${fac.date.day}/${fac.date.month}/${fac.date.year}",
+                style: TextStyle(
+                    color: Colors.grey.shade600, fontSize: 13, height: 1.5),
+              ),
+              trailing: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    "${fac.montantTotalFinal.toStringAsFixed(0)} F",
+                    style: const TextStyle(
+                        color: AppColors.primaryGreen,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 17),
+                  ),
+                  const Icon(Icons.chevron_right, size: 16, color: Colors.grey),
+                ],
               ),
             ),
-            trailing: Text(
-              "${fac.montantTotalFinal.toStringAsFixed(0)} F",
-              style: TextStyle(
-                  color: widget.activeColor,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 18),
-            ),
-          ),
-          const Divider(height: 1, indent: 15, endIndent: 15),
-          _buildActionButtons(context, fac),
-        ],
+            const Divider(height: 1, indent: 20, endIndent: 20),
+            _buildActionButtons(context, fac),
+          ],
+        ),
       ),
     );
   }
 
   Widget _buildActionButtons(BuildContext context, Facture fac) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.end,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          // BOUTON MODIFIER
-          TextButton.icon(
-            onPressed: () async {
-              // On attend le retour de la page de détail
-              await Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => FactureDetailView(facture: fac),
-                ),
-              );
-              // Au retour, on rafraîchit la liste
-              _chargerFactures();
-            },
-            icon: const Icon(Icons.edit_note, size: 22),
-            label: const Text("Détails"),
-            style: TextButton.styleFrom(foregroundColor: Colors.blueGrey),
-          ),
-          const SizedBox(width: 10),
-          // BOUTON SUPPRIMER
           TextButton.icon(
             onPressed: () => _handleDelete(context, fac),
-            icon: const Icon(Icons.delete_sweep_outlined, size: 22),
-            label: const Text(""),
-            style: TextButton.styleFrom(foregroundColor: Colors.redAccent),
+            icon: const Icon(Icons.delete_outline,
+                size: 20, color: Colors.redAccent),
+            label: const Text("Supprimer",
+                style: TextStyle(color: Colors.redAccent, fontSize: 12)),
+          ),
+          TextButton.icon(
+            onPressed: () => _openDetails(fac),
+            icon: const Icon(Icons.visibility_outlined,
+                size: 20, color: AppColors.textDark),
+            label: const Text("Voir détails",
+                style: TextStyle(color: AppColors.textDark, fontSize: 12)),
           ),
         ],
       ),
     );
   }
 
+  void _openDetails(Facture fac) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (context) => FactureDetailView(facture: fac)),
+    );
+    _chargerFactures();
+  }
+
   Future<void> _pickDate() async {
     final DateTime? picked = await showDatePicker(
       context: context,
       initialDate: _selectedDate ?? DateTime.now(),
-      firstDate: DateTime(2020),
-      lastDate: DateTime(2030),
+      firstDate: DateTime(2022),
+      lastDate: DateTime.now().add(const Duration(days: 365)),
       builder: (context, child) {
         return Theme(
           data: Theme.of(context).copyWith(
-            colorScheme: ColorScheme.light(primary: widget.activeColor),
+            colorScheme:
+                const ColorScheme.light(primary: AppColors.primaryGreen),
           ),
           child: child!,
         );
@@ -257,22 +298,25 @@ class _FactureViewState extends State<FactureView> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text("Supprimer la facture ?"),
-        content: Text(
-            "Voulez-vous supprimer définitivement la facture ${fac.number} ?"),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+        title: const Text("Confirmation"),
+        content: Text("Supprimer la facture ${fac.number} ?"),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx),
               child: const Text("Annuler")),
-          TextButton(
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.red, elevation: 0),
             onPressed: () async {
               await _factureService.delete(fac.id);
               if (mounted) {
                 Navigator.pop(ctx);
-                _chargerFactures(); // Rafraîchir après suppression
+                _chargerFactures();
               }
             },
-            child: const Text("Supprimer", style: TextStyle(color: Colors.red)),
+            child:
+                const Text("Supprimer", style: TextStyle(color: Colors.white)),
           ),
         ],
       ),

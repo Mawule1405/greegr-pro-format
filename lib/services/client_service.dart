@@ -1,4 +1,4 @@
-import 'package:geegr_pro_format/database/db_helper.dart';
+import 'package:taurus_pro_format/database/db_helper.dart';
 
 import '../models/client.dart';
 

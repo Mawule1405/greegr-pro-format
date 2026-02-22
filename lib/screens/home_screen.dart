@@ -1,15 +1,13 @@
 import 'package:flutter/material.dart';
-import 'package:geegr_pro_format/services/facture_service.dart';
-import 'package:geegr_pro_format/views/about_view.dart';
-import 'package:geegr_pro_format/views/article_view.dart';
-import 'package:geegr_pro_format/views/client_view.dart';
-import 'package:geegr_pro_format/views/facture_view.dart';
-import 'package:geegr_pro_format/views/facture_detail_view.dart';
-import 'package:geegr_pro_format/models/facture.dart';
-
-// Couleurs GEEGR
-const Color geegrGold = Color(0xFFE2B04E);
-const Color geegrGrey = Color(0xFF6F767D);
+import 'package:taurus_pro_format/services/facture_service.dart';
+import 'package:taurus_pro_format/themes/app_colors.dart';
+import 'package:taurus_pro_format/views/about_view.dart';
+import 'package:taurus_pro_format/views/article_view.dart';
+import 'package:taurus_pro_format/views/client_view.dart';
+import 'package:taurus_pro_format/views/facture_view.dart';
+import 'package:taurus_pro_format/views/facture_detail_view.dart';
+import 'package:taurus_pro_format/views/profile_view.dart';
+import 'package:taurus_pro_format/models/facture.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -22,12 +20,16 @@ class _HomeScreenState extends State<HomeScreen> {
   int _selectedIndex = 0;
   final FactureService _factureService = FactureService();
 
-  // Clés globales pour piloter les formulaires enfants
   final GlobalKey<ClientViewState> _clientKey = GlobalKey<ClientViewState>();
   final GlobalKey<ArticleViewState> _articleKey = GlobalKey<ArticleViewState>();
 
-  // Liste des titres
-  final List<String> _titles = ['Factures', 'Clients', 'Articles', 'À Propos'];
+  // On réduit à 4 titres pour la navigation principale
+  final List<String> _titles = [
+    'Factures',
+    'Clients',
+    'Articles',
+    'Profil Entreprise',
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -41,39 +43,79 @@ class _HomeScreenState extends State<HomeScreen> {
             letterSpacing: 1.2,
           ),
         ),
-        backgroundColor: geegrGold,
+        backgroundColor: AppColors.primaryGreen,
         centerTitle: false,
-        elevation: 2,
+        elevation: 0,
+        // AJOUT DU MENU "À PROPOS" ICI
+        actions: [
+          PopupMenuButton<int>(
+            icon: const Icon(Icons.more_vert, color: Colors.white),
+            onSelected: (value) {
+              if (value == 0) {
+                // Navigation vers la vue À Propos
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (context) => const AboutView()),
+                );
+              }
+            },
+            itemBuilder: (context) => [
+              const PopupMenuItem(
+                value: 0,
+                child: Row(
+                  children: [
+                    Icon(Icons.info_outline, color: AppColors.primaryGreen),
+                    SizedBox(width: 10),
+                    Text("À propos"),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
-
-      // Utilisation d'un FutureBuilder pour charger les factures dynamiquement
       body: Container(
-        color: Colors.white,
+        color: AppColors.background,
         child: _buildCurrentPage(),
       ),
-
       floatingActionButton: _buildDynamicFAB(),
-
       bottomNavigationBar: BottomNavigationBar(
         type: BottomNavigationBarType.fixed,
-        backgroundColor: geegrGrey,
+        backgroundColor: AppColors.surface,
         currentIndex: _selectedIndex,
-        selectedItemColor: geegrGold,
-        unselectedItemColor: Colors.white70,
+        selectedItemColor: AppColors.primaryGreen,
+        unselectedItemColor: AppColors.textDark.withOpacity(0.6),
+        showSelectedLabels: true,
+        showUnselectedLabels: true,
+        selectedFontSize: 12,
+        unselectedFontSize: 12,
         onTap: (index) => setState(() => _selectedIndex = index),
-        items: const [
-          BottomNavigationBarItem(
-              icon: Icon(Icons.description), label: 'Factures'),
-          BottomNavigationBarItem(icon: Icon(Icons.people), label: 'Clients'),
-          BottomNavigationBarItem(
-              icon: Icon(Icons.inventory_2), label: 'Articles'),
-          BottomNavigationBarItem(icon: Icon(Icons.info), label: 'À propos'),
+        items: [
+          _buildNavItem(Icons.description, 'Factures', 0),
+          _buildNavItem(Icons.people, 'Clients', 1),
+          _buildNavItem(Icons.inventory_2, 'Articles', 2),
+          _buildNavItem(Icons.business_center, 'Profil', 3),
         ],
       ),
     );
   }
 
-  // Gère l'affichage des pages en fonction de l'index
+  BottomNavigationBarItem _buildNavItem(
+      IconData icon, String label, int index) {
+    return BottomNavigationBarItem(
+      label: label,
+      icon: Icon(icon),
+      activeIcon: Container(
+        padding: const EdgeInsets.all(8),
+        decoration: const BoxDecoration(
+          color: AppColors.primaryGreen,
+          shape: BoxShape.circle,
+        ),
+        child: Icon(icon, color: Colors.white, size: 20),
+      ),
+    );
+  }
+
   Widget _buildCurrentPage() {
     switch (_selectedIndex) {
       case 0:
@@ -82,10 +124,13 @@ class _HomeScreenState extends State<HomeScreen> {
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
               return const Center(
-                  child: CircularProgressIndicator(color: geegrGold));
+                child: CircularProgressIndicator(color: AppColors.primaryGreen),
+              );
             }
             return FactureView(
-                factures: snapshot.data ?? [], activeColor: geegrGold);
+              factures: snapshot.data ?? [],
+              activeColor: AppColors.primaryGreen,
+            );
           },
         );
       case 1:
@@ -93,30 +138,30 @@ class _HomeScreenState extends State<HomeScreen> {
       case 2:
         return ArticleView(key: _articleKey);
       case 3:
-        return const AboutView();
+        return const ProfileView();
       default:
         return const SizedBox();
     }
   }
 
-  // --- LOGIQUE DU BOUTON FLOTTANT ---
   Widget? _buildDynamicFAB() {
-    if (_selectedIndex == 3) return null;
+    // Le FAB n'apparaît plus sur le profil (index 3)
+    if (_selectedIndex >= 3) return null;
 
     String label = "";
     IconData icon = Icons.add;
 
     switch (_selectedIndex) {
       case 0:
-        label = "Nouvelle Facture";
+        label = "Facture";
         icon = Icons.post_add;
         break;
       case 1:
-        label = "Nouveau Client";
+        label = "Client";
         icon = Icons.person_add;
         break;
       case 2:
-        label = "Ajouter Article";
+        label = "Article";
         icon = Icons.add_business;
         break;
     }
@@ -124,7 +169,6 @@ class _HomeScreenState extends State<HomeScreen> {
     return FloatingActionButton.extended(
       onPressed: () {
         if (_selectedIndex == 0) {
-          // Utilise le générateur de numéro du service
           final nouvelleFacture = Facture(
             id: DateTime.now().millisecondsSinceEpoch.toString(),
             number: _factureService.generateInvoiceNumber(),
@@ -140,7 +184,7 @@ class _HomeScreenState extends State<HomeScreen> {
             MaterialPageRoute(
               builder: (context) => FactureDetailView(facture: nouvelleFacture),
             ),
-          ).then((_) => setState(() {})); // Rafraîchit la liste au retour
+          ).then((_) => setState(() {}));
         } else if (_selectedIndex == 1) {
           _clientKey.currentState?.showClientForm();
         } else if (_selectedIndex == 2) {
@@ -151,7 +195,7 @@ class _HomeScreenState extends State<HomeScreen> {
           style: const TextStyle(
               color: Colors.white, fontWeight: FontWeight.bold)),
       icon: Icon(icon, color: Colors.white),
-      backgroundColor: geegrGold,
+      backgroundColor: AppColors.primaryGreen,
     );
   }
 }
