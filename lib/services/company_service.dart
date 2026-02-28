@@ -14,34 +14,36 @@ class CompanyService {
 
   // TRAITER et ENREGISTRER le profil
   Future<bool> updateCompanyProfile(Company company) async {
-    try {
-      // A. Logique métier : Gestion physique des images
-      String finalLogoPath = await _saveImageLocally(company.logoPath, 'logo');
-      String finalHeader1 = await _saveImageLocally(company.headerImage1, 'header1');
-      String finalHeader2 = await _saveImageLocally(company.headerImage2, 'header2');
+  try {
+    String finalLogoPath = await _saveImageLocally(company.logoPath, 'logo');
+    String finalHeader1 = await _saveImageLocally(company.headerImage1, 'header1');
+    String finalHeader2 = await _saveImageLocally(company.headerImage2, 'header2');
+    String finalSignature = await _saveImageLocally(company.signaturePath, 'signature');
 
-      // B. Création d'une version propre avec les nouveaux chemins
-      final updatedCompany = Company(
-        id: 1,
-        name: company.name,
-        subtitle: company.subtitle,
-        managerName: company.managerName,
-        phone: company.phone,
-        countryCode: company.countryCode,
-        logoPath: finalLogoPath,
-        headerImage1: finalHeader1,
-        headerImage2: finalHeader2,
-      );
+    final updatedCompany = Company(
+      id: 1,
+      name: company.name,
+      subtitle: company.subtitle,
+      description: company.description,
+      managerName: company.managerName,
+      phone: company.phone,
+      address: company.address,
+      countryCode: company.countryCode,
+      logoPath: finalLogoPath,
+      signaturePath: finalSignature,
+      headerImage1: finalHeader1,
+      headerImage2: finalHeader2,
+      primaryColor: company.primaryColor,
+      secondaryColor: company.secondaryColor,
+    );
 
-      // C. Appel au Repository pour la partie SQL
-      await _repository.upsertCompany(updatedCompany);
-      return true;
-    } catch (e) {
-      print("Erreur dans CompanyService: $e");
-      return false;
-    }
+    await _repository.upsertCompany(updatedCompany);
+    return true;
+  } catch (e) {
+    
+    return false;
   }
-
+}
   // LOGIQUE PRIVÉE : Sauvegarde locale des fichiers
   Future<String> _saveImageLocally(String sourcePath, String prefix) async {
     if (sourcePath.isEmpty) return "";
