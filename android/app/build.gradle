@@ -50,7 +50,7 @@ android {
 
     defaultConfig {
         applicationId "com.example.flutter_application_1"
-        minSdkVersion flutter.minSdkVersion
+        minSdkVersion 21//flutter.minSdkVersion
         
         // --- MODIFICATION ICI : On force la cible à 34 ---
         targetSdkVersion 34

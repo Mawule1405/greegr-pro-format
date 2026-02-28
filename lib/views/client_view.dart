@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../models/client.dart';
 import '../services/client_service.dart';
-import '../themes/app_colors.dart'; // Import de la centralisation des couleurs
+import '../themes/app_colors.dart';
 
 class ClientView extends StatefulWidget {
   const ClientView({super.key});
@@ -21,6 +22,25 @@ class ClientViewState extends State<ClientView> {
     _refreshClients();
   }
 
+  // --- LOGIQUE DE COMMUNICATION ---
+
+  Future<void> _makePhoneCall(String phoneNumber) async {
+    if (phoneNumber.isEmpty) return;
+    final Uri launchUri = Uri(scheme: 'tel', path: phoneNumber);
+    if (await canLaunchUrl(launchUri)) await launchUrl(launchUri);
+  }
+
+  Future<void> _openWhatsApp(String phoneNumber) async {
+    if (phoneNumber.isEmpty) return;
+    String cleanNumber = phoneNumber.replaceAll(RegExp(r'[^0-9]'), '');
+    final Uri whatsappUrl = Uri.parse("https://wa.me/$cleanNumber");
+    if (await canLaunchUrl(whatsappUrl)) {
+      await launchUrl(whatsappUrl, mode: LaunchMode.externalApplication);
+    }
+  }
+
+  // --- LOGIQUE DE DONNÉES ---
+
   void _refreshClients() async {
     try {
       final data = _searchQuery.isEmpty
@@ -28,62 +48,38 @@ class ClientViewState extends State<ClientView> {
           : await _clientService.search(_searchQuery);
       if (mounted) setState(() => _clients = data);
     } catch (e) {
-      debugPrint("Erreur rafraîchissement: $e");
+      debugPrint("Erreur : $e");
     }
   }
 
-  // Helper pour les boutons d'action (Edit/Delete)
-  Widget _buildActionButton({
-    required IconData icon,
-    required Color color,
-    required VoidCallback onPressed,
-  }) {
-    return Container(
-      decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: IconButton(
-        constraints: const BoxConstraints(),
-        padding: const EdgeInsets.all(8),
-        icon: Icon(icon, color: color, size: 20),
-        onPressed: onPressed,
-      ),
+  // --- COMPOSANT BOUTON D'ACTION ---
+
+  Widget _buildIconButton({required IconData icon, required Color color, required VoidCallback onTap}) {
+    return IconButton(
+      visualDensity: VisualDensity.compact,
+      icon: Icon(icon, color: color, size: 20),
+      onPressed: onTap,
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      constraints: const BoxConstraints(),
     );
   }
+
+  // --- DIALOGUES ---
 
   void _confirmDelete(Client client) {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text("Confirmer la suppression"),
-        content: Text(
-            "Voulez-vous vraiment supprimer ${client.name} ? Cette action est irréversible."),
+        title: const Text("Supprimer"),
+        content: Text("Supprimer ${client.name} ?"),
         actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text("Non")),
           TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text("Annuler"),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
             onPressed: () async {
               Navigator.pop(ctx);
-              bool success = await _clientService.delete(client.id);
-              if (success) {
-                _refreshClients();
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                        content: Text("Client supprimé"),
-                        backgroundColor: Colors.green),
-                  );
-                }
-              } else {
-                _showErrorDialog("Impossible de supprimer ce client.");
-              }
+              if (await _clientService.delete(client.id)) _refreshClients();
             },
-            child:
-                const Text("Supprimer", style: TextStyle(color: Colors.white)),
+            child: const Text("Oui", style: TextStyle(color: Colors.red)),
           ),
         ],
       ),
@@ -96,73 +92,30 @@ class ClientViewState extends State<ClientView> {
 
     showDialog(
       context: context,
-      barrierDismissible: false,
       builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
-        title: Text(client == null ? "Nouveau Client" : "Modifier Client"),
+        title: Text(client == null ? "Nouveau" : "Modifier"),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            TextField(
-                controller: nameCtrl,
-                decoration: const InputDecoration(
-                  labelText: "Nom complet",
-                  labelStyle: TextStyle(color: AppColors.textDark),
-                  focusedBorder: UnderlineInputBorder(
-                    borderSide: BorderSide(color: AppColors.primaryGreen),
-                  ),
-                )),
-            const SizedBox(height: 10),
-            TextField(
-                controller: phoneCtrl,
-                keyboardType: TextInputType.phone,
-                decoration: const InputDecoration(
-                  labelText: "Téléphone",
-                  labelStyle: TextStyle(color: AppColors.textDark),
-                  focusedBorder: UnderlineInputBorder(
-                    borderSide: BorderSide(color: AppColors.primaryGreen),
-                  ),
-                )),
+            TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: "Nom")),
+            TextField(controller: phoneCtrl, decoration: const InputDecoration(labelText: "Téléphone"), keyboardType: TextInputType.phone),
           ],
         ),
         actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child:
-                  const Text("Annuler", style: TextStyle(color: Colors.grey))),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text("Annuler")),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primaryGreen),
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.primaryGreen),
             onPressed: () async {
               if (nameCtrl.text.isEmpty) return;
               await _clientService.save(Client(
-                id: client?.id ??
-                    DateTime.now().millisecondsSinceEpoch.toString(),
+                id: client?.id ?? DateTime.now().millisecondsSinceEpoch.toString(),
                 name: nameCtrl.text,
                 phoneNumber: phoneCtrl.text,
               ));
-              if (mounted) {
-                Navigator.pop(ctx);
-                _refreshClients();
-              }
+              if (mounted) { Navigator.pop(ctx); _refreshClients(); }
             },
-            child: const Text("Enregistrer",
-                style: TextStyle(color: Colors.white)),
+            child: const Text("OK", style: TextStyle(color: Colors.white)),
           ),
-        ],
-      ),
-    );
-  }
-
-  void _showErrorDialog(String message) {
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text("Attention"),
-        content: Text(message),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx), child: const Text("OK"))
         ],
       ),
     );
@@ -171,110 +124,85 @@ class ClientViewState extends State<ClientView> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: Colors.white,
       appBar: AppBar(
-        backgroundColor: AppColors.textDark, // Utilisation du gris anthracite
+        backgroundColor: AppColors.primaryGreen,
         elevation: 0,
         bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(20),
+          preferredSize: const Size.fromHeight(25),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(15, 0, 15, 15),
+            padding: const EdgeInsets.fromLTRB(15, 15, 15, 15),
             child: TextField(
-              onChanged: (val) {
-                _searchQuery = val;
-                _refreshClients();
-              },
+              onChanged: (val) { _searchQuery = val; _refreshClients(); },
               decoration: InputDecoration(
-                hintText: "Rechercher un client...",
-                fillColor: AppColors.surface, // Utilisation du blanc cassé
+                hintText: "Rechercher...",
+                prefixIcon: const Icon(Icons.search, size: 20),
+                fillColor: Colors.white,
                 filled: true,
-                prefixIcon:
-                    const Icon(Icons.search, color: AppColors.primaryGreen),
-                contentPadding: const EdgeInsets.symmetric(vertical: 0),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide.none,
-                ),
+                contentPadding: EdgeInsets.zero,
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide.none),
               ),
             ),
           ),
         ),
       ),
       floatingActionButton: FloatingActionButton(
-        backgroundColor: AppColors.primaryGreen, // Utilisation du vert Taurus
+        backgroundColor: AppColors.primaryGreen,
         onPressed: () => showClientForm(),
         child: const Icon(Icons.add, color: Colors.white),
       ),
       body: _clients.isEmpty
-          ? const Center(
-              child: Text("Aucun client trouvé",
-                  style: TextStyle(color: AppColors.textDark)))
-          : ListView.builder(
-              padding: const EdgeInsets.only(top: 10, bottom: 80),
+          ? const Center(child: Text("Liste vide"))
+          : ListView.separated(
               itemCount: _clients.length,
+              separatorBuilder: (context, index) => const Divider(height: 1, indent: 65, color: Color(0xFFF0F0F0)),
               itemBuilder: (context, index) {
                 final client = _clients[index];
-                return Card(
-                  elevation: 2,
-                  margin:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12)),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: ListTile(
-                      leading: Container(
-                        width: 45,
-                        height: 45,
-                        decoration: BoxDecoration(
-                          color: AppColors.primaryGreen.withOpacity(0.1),
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                              color: AppColors.primaryGreen, width: 1),
-                        ),
-                        child: Center(
-                          child: Text(
-                            client.name.isNotEmpty
-                                ? client.name[0].toUpperCase()
-                                : "?",
-                            style: const TextStyle(
-                                color: AppColors.primaryGreen,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 18),
-                          ),
-                        ),
-                      ),
-                      title: Text(
-                        client.name,
-                        style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 15,
-                            color: AppColors.textDark),
-                      ),
-                      subtitle: Row(
-                        children: [
-                          const Icon(Icons.phone, size: 12, color: Colors.grey),
-                          const SizedBox(width: 5),
-                          Text(client.phoneNumber,
-                              style: const TextStyle(color: Colors.grey)),
-                        ],
-                      ),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          _buildActionButton(
-                            icon: Icons.edit_outlined,
-                            color: Colors.blue.shade700,
-                            onPressed: () => showClientForm(client: client),
-                          ),
-                          const SizedBox(width: 8),
-                          _buildActionButton(
-                            icon: Icons.delete_outline,
-                            color: Colors.red.shade700,
-                            onPressed: () => _confirmDelete(client),
-                          ),
-                        ],
-                      ),
+                return ListTile(
+                  dense: true,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+                  leading: CircleAvatar(
+                    radius: 18,
+                    backgroundColor: AppColors.primaryGreen.withOpacity(0.1),
+                    child: Text(
+                      client.name.isNotEmpty ? client.name[0].toUpperCase() : "?",
+                      style: const TextStyle(color: AppColors.primaryGreen, fontWeight: FontWeight.bold),
                     ),
+                  ),
+                  title: Text(
+                    client.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                  ),
+                  subtitle: Text(
+                    client.phoneNumber,
+                    style: const TextStyle(fontSize: 11, color: Colors.grey),
+                  ),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _buildIconButton(
+                        icon: Icons.phone_outlined,
+                        color: Colors.green,
+                        onTap: () => _makePhoneCall(client.phoneNumber),
+                      ),
+                      _buildIconButton(
+                        icon: Icons.chat_bubble_outline, // Alternative propre à WhatsApp
+                        color: const Color(0xFF25D366),
+                        onTap: () => _openWhatsApp(client.phoneNumber),
+                      ),
+                      _buildIconButton(
+                        icon: Icons.edit_outlined,
+                        color: Colors.blue,
+                        onTap: () => showClientForm(client: client),
+                      ),
+                      _buildIconButton(
+                        icon: Icons.delete_outline,
+                        color: Colors.red,
+                        onTap: () => _confirmDelete(client),
+                      ),
+                    ],
                   ),
                 );
               },

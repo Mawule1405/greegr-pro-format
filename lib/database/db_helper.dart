@@ -15,10 +15,10 @@ class DBHelper {
   }
 
   Future<Database> _initDB() async {
-    String path = join(await getDatabasesPath(), 'geegr_pro.db');
+    String path = join(await getDatabasesPath(), 't_pro_format.db');
     return await openDatabase(
       path,
-      version: 2,
+      version: 4,
       onCreate: (db, version) async {
         // Table Articles
         await db.execute('''
@@ -67,18 +67,23 @@ class DBHelper {
 
         // --- NOUVELLE TABLE : Company ---
         await db.execute('''
-          CREATE TABLE company(
-            id INTEGER PRIMARY KEY CHECK (id = 1), -- Force une seule ligne
-            name TEXT,
-            subtitle TEXT,
-            managerName TEXT,
-            phone TEXT,
-            countryCode TEXT,
-            logoPath TEXT,
-            headerImage1 TEXT,
-            headerImage2 TEXT
-          )
-        ''');
+  CREATE TABLE company(
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    name TEXT,
+    subtitle TEXT,
+    description TEXT, 
+    managerName TEXT,
+    phone TEXT,
+    address TEXT,
+    countryCode TEXT,
+    logoPath TEXT,
+    signaturePath TEXT, 
+    headerImage1 TEXT,
+    headerImage2 TEXT,
+    primaryColor TEXT, 
+    secondaryColor TEXT 
+  )
+''');
       },
     );
   }

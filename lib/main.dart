@@ -9,19 +9,16 @@ import 'package:taurus_pro_format/models/company.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-
-  if (!kIsWeb) {
-    if (Platform.isWindows || Platform.isLinux) {
-      sqfliteFfiInit();
-      databaseFactory = databaseFactoryFfi;
-    }
+  if (!kIsWeb && (Platform.isWindows || Platform.isLinux)) {
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
   }
 
   runApp(MaterialApp(
     debugShowCheckedModeBanner: false,
     theme: ThemeData(
       primaryColor: AppColors.primaryGreen,
-      scaffoldBackgroundColor: AppColors.surface,
+      scaffoldBackgroundColor: AppColors.background,
     ),
     home: const GeegrSplashScreen(),
   ));
@@ -37,8 +34,9 @@ class GeegrSplashScreen extends StatefulWidget {
 class _GeegrSplashScreenState extends State<GeegrSplashScreen>
     with SingleTickerProviderStateMixin {
   late AnimationController _controller;
-  late Animation<double> _slideAnimation;
   late Animation<double> _logoScale;
+  late Animation<double> _logoOpacity;
+  late Animation<double> _bgRotation;
   final CompanyService _companyService = CompanyService();
 
   @override
@@ -46,28 +44,30 @@ class _GeegrSplashScreenState extends State<GeegrSplashScreen>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1000),
+      duration: const Duration(milliseconds: 2000), // Animation plus douce
     );
 
-    _slideAnimation = Tween<double>(begin: 1.0, end: 0.0).animate(
-      CurvedAnimation(
-          parent: _controller,
-          curve: const Interval(0.0, 0.7, curve: Curves.easeOut)),
+    _bgRotation = Tween<double>(begin: 0.0, end: 1.5).animate(
+      CurvedAnimation(parent: _controller, curve: Curves.easeInOutQuart),
     );
 
-    _logoScale = Tween<double>(begin: 0.0, end: 1.0).animate(
+    _logoScale = Tween<double>(begin: 0.5, end: 1.0).animate(
       CurvedAnimation(
           parent: _controller,
-          curve: const Interval(0.6, 1.0, curve: Curves.elasticOut)),
+          curve: const Interval(0.3, 0.8, curve: Curves.easeOutBack)),
+    );
+
+    _logoOpacity = Tween<double>(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(
+          parent: _controller,
+          curve: const Interval(0.2, 0.6, curve: Curves.easeIn)),
     );
 
     _controller.forward();
 
     _controller.addStatusListener((status) async {
       if (status == AnimationStatus.completed) {
-        // VÉRIFICATION DU PROFIL AVANT DE NAVIGUER
         final Company? company = await _companyService.getCompanyProfile();
-        
         if (company == null || company.name.isEmpty) {
           _showSetupAlert();
         } else {
@@ -79,66 +79,13 @@ class _GeegrSplashScreenState extends State<GeegrSplashScreen>
 
   void _navigateToHome() {
     Navigator.of(context).pushReplacement(
-      MaterialPageRoute(builder: (context) => const HomeScreen()),
-    );
-  }
-
-  void _showSetupAlert() {
-    showModalBottomSheet(
-      context: context,
-      isDismissible: false,
-      enableDrag: false,
-      backgroundColor: Colors.transparent,
-      builder: (context) => Container(
-        decoration: const BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
-        ),
-        padding: const EdgeInsets.symmetric(horizontal: 25, vertical: 30),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.business_center_rounded, 
-                color: AppColors.primaryGreen, size: 60),
-            const SizedBox(height: 20),
-            const Text(
-              "Profil incomplet",
-              style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.bold,
-                color: AppColors.textDark,
-              ),
-            ),
-            const SizedBox(height: 12),
-            const Text(
-              "Pour que vos factures soient professionnelles, n'oubliez pas de configurer vos informations (Logo, Nom, Contact) dans les paramètres.",
-              textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.grey, fontSize: 15, height: 1.4),
-            ),
-            const SizedBox(height: 35),
-            SizedBox(
-              width: double.infinity,
-              height: 55,
-              child: ElevatedButton(
-                onPressed: () => _navigateToHome(),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primaryGreen,
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(15),
-                  ),
-                ),
-                child: const Text(
-                  "Continuer",
-                  style: TextStyle(
-                      color: Colors.white, 
-                      fontSize: 18, 
-                      fontWeight: FontWeight.bold),
-                ),
-              ),
-            ),
-          ],
-        ),
+      PageRouteBuilder(
+        pageBuilder: (context, animation, secondaryAnimation) =>
+            const HomeScreen(),
+        transitionsBuilder: (context, animation, secondaryAnimation, child) {
+          return FadeTransition(opacity: animation, child: child);
+        },
+        transitionDuration: const Duration(milliseconds: 800),
       ),
     );
   }
@@ -151,64 +98,112 @@ class _GeegrSplashScreenState extends State<GeegrSplashScreen>
 
   @override
   Widget build(BuildContext context) {
+    final size = MediaQuery.of(context).size;
+
     return Scaffold(
       backgroundColor: AppColors.surface,
       body: AnimatedBuilder(
         animation: _controller,
         builder: (context, child) {
           return Stack(
+            alignment:
+                Alignment.center, // Aligne les enfants au centre du Stack
             children: [
-              // Partie Haut-Droit
-              Transform.translate(
-                offset: Offset(0, -MediaQuery.of(context).size.height * _slideAnimation.value),
-                child: ClipPath(
-                  clipper: TopDiagonalClipper(),
-                  child: Container(color: AppColors.textDark),
-                ),
-              ),
-              // Partie Bas-Gauche
-              Transform.translate(
-                offset: Offset(0, MediaQuery.of(context).size.height * _slideAnimation.value),
-                child: ClipPath(
-                  clipper: BottomDiagonalClipper(),
-                  child: Container(color: AppColors.primaryGreen),
-                ),
-              ),
-              // Logo central
-              Center(
-                child: Transform.scale(
-                  scale: _logoScale.value,
+              // 1. Cercle décoratif rotatif en arrière-plan
+              Positioned(
+                top: -size.height * 0.1,
+                right: -size.width * 0.3,
+                child: Transform.rotate(
+                  angle: _bgRotation.value,
                   child: Container(
-                    width: 220,
-                    height: 220,
-                    decoration: const BoxDecoration(
-                      color: AppColors.surface,
-                      shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black26,
-                          blurRadius: 25,
-                          spreadRadius: 2,
-                          offset: Offset(0, 10),
-                        ),
-                      ],
+                    width: size.width * 1.2,
+                    height: size.height * 0.6,
+                    decoration: BoxDecoration(
+                      color: AppColors.primaryGreen
+                          .withOpacity(0.08), // Plus subtil
+                      borderRadius: BorderRadius.circular(size.width),
                     ),
-                    child: Center(
-                      child: Container(
-                        width: 190,
-                        height: 190,
-                        decoration: const BoxDecoration(shape: BoxShape.circle),
-                        child: ClipOval(
-                          child: Image.asset(
-                            'assets/images/logo.png',
-                            fit: BoxFit.cover,
-                            errorBuilder: (context, error, stackTrace) =>
-                                const Icon(Icons.bolt, size: 100, color: AppColors.primaryGreen),
+                  ),
+                ),
+              ),
+
+              // 2. Logo et Texte (CENTRE)
+              SizedBox.expand(
+                // Force l'enfant à prendre tout l'écran pour le centrage
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Opacity(
+                      opacity: _logoOpacity.value,
+                      child: Transform.scale(
+                        scale: _logoScale.value,
+                        child: Container(
+                          padding: const EdgeInsets.all(15),
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: Colors.white,
+                            boxShadow: [
+                              BoxShadow(
+                                color: AppColors.primaryGreen.withOpacity(0.2),
+                                blurRadius: 40,
+                                spreadRadius: 2,
+                              )
+                            ],
+                          ),
+                          child: ClipOval(
+                            child: Image.asset(
+                              'assets/images/logo.png',
+                              width: 140,
+                              height: 140,
+                              fit: BoxFit.cover,
+                              errorBuilder: (context, e, s) => const Icon(
+                                  Icons.bolt,
+                                  size: 80,
+                                  color: AppColors.primaryGreen),
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
+                    const SizedBox(height: 35),
+                    Opacity(
+                      opacity: _logoOpacity.value,
+                      child: Column(
+                        children: [
+                          const Text(
+                            "TAURUS",
+                            style: TextStyle(
+                              fontSize: 32,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 6,
+                              color: AppColors.textDark,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          // Barre d'accentuation animée
+                          Container(
+                            height: 3,
+                            width: 60 * _logoOpacity.value,
+                            decoration: BoxDecoration(
+                              color: AppColors.primaryGreen,
+                              borderRadius: BorderRadius.circular(2),
+                            ),
+                          ),
+                          const SizedBox(height: 15),
+                          const Text(
+                            "PRO FORMAT",
+                            style: TextStyle(
+                              fontSize: 14,
+                              letterSpacing: 4,
+                              fontWeight: FontWeight.w300,
+                              color: Colors.grey,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
@@ -217,31 +212,49 @@ class _GeegrSplashScreenState extends State<GeegrSplashScreen>
       ),
     );
   }
-}
 
-// Clippers
-class TopDiagonalClipper extends CustomClipper<Path> {
-  @override
-  Path getClip(Size size) {
-    Path path = Path();
-    path.lineTo(size.width, 0);
-    path.lineTo(size.width, size.height);
-    path.close();
-    return path;
+  void _showSetupAlert() {
+    showModalBottomSheet(
+      context: context,
+      isDismissible: false,
+      enableDrag: false,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
+      ),
+      builder: (context) => Padding(
+        padding: const EdgeInsets.all(30),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.info_outline, color: Colors.orange, size: 50),
+            const SizedBox(height: 20),
+            const Text("Bienvenue sur Taurus !",
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 10),
+            const Text(
+              "Avant de commencer, complétez votre profil entreprise pour que vos factures soient valides.",
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.grey),
+            ),
+            const SizedBox(height: 30),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: () => _navigateToHome(),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.primaryGreen,
+                  padding: const EdgeInsets.symmetric(vertical: 15),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12)),
+                ),
+                child: const Text("DÉMARRER",
+                    style: TextStyle(
+                        color: Colors.white, fontWeight: FontWeight.bold)),
+              ),
+            )
+          ],
+        ),
+      ),
+    );
   }
-  @override
-  bool shouldReclip(covariant CustomClipper<Path> oldClipper) => false;
-}
-
-class BottomDiagonalClipper extends CustomClipper<Path> {
-  @override
-  Path getClip(Size size) {
-    Path path = Path();
-    path.lineTo(0, size.height);
-    path.lineTo(size.width, size.height);
-    path.close();
-    return path;
-  }
-  @override
-  bool shouldReclip(covariant CustomClipper<Path> oldClipper) => false;
 }

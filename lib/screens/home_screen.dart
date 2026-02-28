@@ -4,10 +4,12 @@ import 'package:taurus_pro_format/themes/app_colors.dart';
 import 'package:taurus_pro_format/views/about_view.dart';
 import 'package:taurus_pro_format/views/article_view.dart';
 import 'package:taurus_pro_format/views/client_view.dart';
+import 'package:taurus_pro_format/views/developer.view.dart';
 import 'package:taurus_pro_format/views/facture_view.dart';
 import 'package:taurus_pro_format/views/facture_detail_view.dart';
 import 'package:taurus_pro_format/views/profile_view.dart';
 import 'package:taurus_pro_format/models/facture.dart';
+import 'package:taurus_pro_format/views/scan_auth_view.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -27,8 +29,9 @@ class _HomeScreenState extends State<HomeScreen> {
   final List<String> _titles = [
     'Factures',
     'Clients',
-    'Articles',
+    'Articles ou services',
     'Profil Entreprise',
+    'Authentification des factures'
   ];
 
   @override
@@ -38,18 +41,18 @@ class _HomeScreenState extends State<HomeScreen> {
         title: Text(
           _titles[_selectedIndex],
           style: const TextStyle(
-            color: Colors.white,
+            color: AppColors.textDark,
             fontWeight: FontWeight.bold,
             letterSpacing: 1.2,
           ),
         ),
-        backgroundColor: AppColors.primaryGreen,
+        backgroundColor: AppColors.background,
         centerTitle: false,
         elevation: 0,
         // AJOUT DU MENU "À PROPOS" ICI
         actions: [
           PopupMenuButton<int>(
-            icon: const Icon(Icons.more_vert, color: Colors.white),
+            icon: const Icon(Icons.more_vert, color: AppColors.primaryGreen),
             onSelected: (value) {
               if (value == 0) {
                 // Navigation vers la vue À Propos
@@ -57,9 +60,17 @@ class _HomeScreenState extends State<HomeScreen> {
                   context,
                   MaterialPageRoute(builder: (context) => const AboutView()),
                 );
+              } else if (value == 1) {
+                // Navigation directe vers le profil de HELOU Komlan Mawulé [cite: 1]
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (context) => const DeveloperView()),
+                );
               }
             },
             itemBuilder: (context) => [
+              // Option 1 : À propos de l'application
               const PopupMenuItem(
                 value: 0,
                 child: Row(
@@ -67,6 +78,17 @@ class _HomeScreenState extends State<HomeScreen> {
                     Icon(Icons.info_outline, color: AppColors.primaryGreen),
                     SizedBox(width: 10),
                     Text("À propos"),
+                  ],
+                ),
+              ),
+              // Option 2 : Profil du Développeur
+              const PopupMenuItem(
+                value: 1,
+                child: Row(
+                  children: [
+                    Icon(Icons.code, color: AppColors.primaryGreen),
+                    SizedBox(width: 10),
+                    Text("Concepteur"),
                   ],
                 ),
               ),
@@ -95,6 +117,7 @@ class _HomeScreenState extends State<HomeScreen> {
           _buildNavItem(Icons.people, 'Clients', 1),
           _buildNavItem(Icons.inventory_2, 'Articles', 2),
           _buildNavItem(Icons.business_center, 'Profil', 3),
+          _buildNavItem(Icons.security_update_outlined, 'Scan', 4)
         ],
       ),
     );
@@ -139,6 +162,8 @@ class _HomeScreenState extends State<HomeScreen> {
         return ArticleView(key: _articleKey);
       case 3:
         return const ProfileView();
+      case 4:
+        return const ScanAuthView();
       default:
         return const SizedBox();
     }
