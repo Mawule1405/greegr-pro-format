@@ -13,8 +13,9 @@ class DeveloperView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Color primary = AppColors.primaryGreen;
-    final Color textDark = AppColors.textDark;
+    
+    const Color primary = AppColors.primaryGreen;
+    const Color textDark = AppColors.textDark;
 
     return Scaffold(
       appBar: AppBar(
@@ -112,6 +113,7 @@ class DeveloperView extends StatelessWidget {
       child: Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.grey, letterSpacing: 1.2)),
     );
   }
+
 
   Widget _buildChip(String label) {
     return Container(

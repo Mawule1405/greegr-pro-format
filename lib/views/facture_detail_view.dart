@@ -1,22 +1,28 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'package:taurus_pro_format/themes/app_colors.dart'; // Importation cruciale
-import 'package:taurus_pro_format/services/pdf_service.dart';
-import 'package:taurus_pro_format/services/client_service.dart';
-import 'package:taurus_pro_format/services/article_service.dart';
-import 'package:taurus_pro_format/services/facture_service.dart';
-import 'package:taurus_pro_format/services/achat_service.dart';
+import '../themes/app_colors.dart';
+import '../services/pdf_service.dart';
+import '../services/client_service.dart';
+import '../services/article_service.dart';
+import '../services/facture_service.dart';
+import '../services/achat_service.dart';
 import '../models/facture.dart';
 import '../models/article.dart';
 import '../models/client.dart';
 import '../models/achat.dart';
 
 class LigneFacture {
-  TextEditingController qteController = TextEditingController(text: "1");
-  TextEditingController designationController = TextEditingController();
-  TextEditingController prixUController = TextEditingController(text: "0");
+  final TextEditingController qteController = TextEditingController(text: "1");
+  final TextEditingController designationController = TextEditingController();
+  final TextEditingController prixUController = TextEditingController(text: "0");
   String? articleId;
   double totalLigne = 0;
+
+  void dispose() {
+    qteController.dispose();
+    designationController.dispose();
+    prixUController.dispose();
+  }
 }
 
 class FactureDetailView extends StatefulWidget {
@@ -28,8 +34,6 @@ class FactureDetailView extends StatefulWidget {
 }
 
 class _FactureDetailViewState extends State<FactureDetailView> {
-  // Les constantes locales ont été supprimées au profit de AppColors
-
   final ClientService _clientService = ClientService();
   final ArticleService _articleService = ArticleService();
   final FactureService _factureService = FactureService();
@@ -39,9 +43,9 @@ class _FactureDetailViewState extends State<FactureDetailView> {
   List<Client> _clientsBD = [];
   List<Article> _articlesBD = [];
 
-  TextEditingController mainDoeuvreController = TextEditingController();
-  TextEditingController nameController = TextEditingController();
-  TextEditingController phoneController = TextEditingController();
+  late TextEditingController mainDoeuvreController;
+  late TextEditingController nameController;
+  late TextEditingController phoneController;
   late TextEditingController travailController;
 
   double totalAchats = 0;
@@ -51,54 +55,62 @@ class _FactureDetailViewState extends State<FactureDetailView> {
   @override
   void initState() {
     super.initState();
+    mainDoeuvreController = TextEditingController(text: widget.facture.mainDoeuvre.toInt().toString());
+    nameController = TextEditingController();
+    phoneController = TextEditingController();
     travailController = TextEditingController(text: widget.facture.title);
+    
     _initData();
     mainDoeuvreController.addListener(_calculerTotaux);
+  }
+
+  @override
+  void dispose() {
+    mainDoeuvreController.dispose();
+    nameController.dispose();
+    phoneController.dispose();
+    travailController.dispose();
+    for (var l in lignes) l.dispose();
+    super.dispose();
   }
 
   Future<void> _initData() async {
     _clientsBD = await _clientService.fetchAll();
     _articlesBD = await _articleService.fetchAll();
-    final achatsExistants =
-        await _achatService.getAchatsByFacture(widget.facture.id);
+    final achatsExistants = await _achatService.getAchatsByFacture(widget.facture.id);
 
-    setState(() {
-      mainDoeuvreController.text =
-          widget.facture.mainDoeuvre.toInt().toString();
+    if (mounted) {
+      setState(() {
+        try {
+          final client = _clientsBD.firstWhere((c) => c.id == widget.facture.clientId);
+          nameController.text = client.name;
+          phoneController.text = client.phoneNumber;
+        } catch (_) {}
 
-      try {
-        final client =
-            _clientsBD.firstWhere((c) => c.id == widget.facture.clientId);
-        nameController.text = client.name;
-        phoneController.text = client.phoneNumber;
-      } catch (_) {}
+        if (achatsExistants.isEmpty) {
+          _ajouterLigne();
+        } else {
+          for (var achat in achatsExistants) {
+            final ligne = LigneFacture();
+            ligne.qteController.text = achat.quantite.toString();
+            ligne.prixUController.text = achat.prixUnitaire.toInt().toString();
+            ligne.articleId = achat.articleId;
 
-      if (achatsExistants.isEmpty) {
-        _ajouterLigne();
-      } else {
-        for (var achat in achatsExistants) {
-          final ligne = LigneFacture();
-          ligne.qteController.text = achat.quantite.toString();
-          ligne.prixUController.text = achat.prixUnitaire.toInt().toString();
-          ligne.articleId = achat.articleId;
+            final art = _articlesBD.firstWhere(
+              (a) => a.id == achat.articleId,
+              orElse: () => Article(id: '', designation: 'Article inconnu', prixUnitaire: achat.prixUnitaire),
+            );
+            ligne.designationController.text = art.designation;
 
-          final art = _articlesBD.firstWhere(
-            (a) => a.id == achat.articleId,
-            orElse: () => Article(
-                id: '',
-                designation: 'Article inconnu',
-                prixUnitaire: achat.prixUnitaire),
-          );
-          ligne.designationController.text = art.designation;
-
-          ligne.qteController.addListener(_calculerTotaux);
-          ligne.prixUController.addListener(_calculerTotaux);
-          lignes.add(ligne);
+            ligne.qteController.addListener(_calculerTotaux);
+            ligne.prixUController.addListener(_calculerTotaux);
+            lignes.add(ligne);
+          }
         }
-      }
-      _isLoading = false;
-    });
-    _calculerTotaux();
+        _isLoading = false;
+      });
+      _calculerTotaux();
+    }
   }
 
   void _calculerTotaux() {
@@ -125,45 +137,12 @@ class _FactureDetailViewState extends State<FactureDetailView> {
     });
   }
 
-  Future<void> _choisirDate() async {
-    final DateTime? picked = await showDatePicker(
-      context: context,
-      initialDate: widget.facture.date,
-      firstDate: DateTime(2000),
-      lastDate: DateTime(2101),
-      builder: (context, child) {
-        return Theme(
-          data: Theme.of(context).copyWith(
-            colorScheme: const ColorScheme.light(
-              primary: AppColors.primaryGreen,
-              onPrimary: Colors.white,
-              onSurface: AppColors.textDark,
-            ),
-          ),
-          child: child!,
-        );
-      },
-    );
-    if (picked != null) {
-      setState(() => widget.facture.date = picked);
-    }
-  }
-
   Future<void> _sauvegarderDonnees() async {
     _calculerTotaux();
-
-    String nomSaisi = nameController.text.trim().isEmpty
-        ? "Client Passage"
-        : nameController.text.trim();
-    Client? clientFinal;
-
+    String nomSaisi = nameController.text.trim().isEmpty ? "Client Passage" : nameController.text.trim();
+    Client clientFinal;
     try {
-      clientFinal = _clientsBD
-          .firstWhere((c) => c.name.toLowerCase() == nomSaisi.toLowerCase());
-      clientFinal = Client(
-          id: clientFinal.id,
-          name: nomSaisi,
-          phoneNumber: phoneController.text.trim());
+      clientFinal = _clientsBD.firstWhere((c) => c.name.toLowerCase() == nomSaisi.toLowerCase());
     } catch (e) {
       clientFinal = Client(
         id: "CLT-${DateTime.now().millisecondsSinceEpoch}",
@@ -171,23 +150,18 @@ class _FactureDetailViewState extends State<FactureDetailView> {
         phoneNumber: phoneController.text.trim(),
       );
     }
-
-    try {
-      await _clientService.save(clientFinal);
-    } catch (_) {}
+    await _clientService.save(clientFinal);
 
     List<Achat> nouveauxAchats = [];
     for (var ligne in lignes) {
       String desig = ligne.designationController.text.trim();
       if (desig.isEmpty) continue;
-
       double prixU = double.tryParse(ligne.prixUController.text) ?? 0;
       int qte = int.tryParse(ligne.qteController.text) ?? 0;
 
       Article? art;
       try {
-        art = _articlesBD.firstWhere(
-            (a) => a.designation.toLowerCase() == desig.toLowerCase());
+        art = _articlesBD.firstWhere((a) => a.designation.toLowerCase() == desig.toLowerCase());
       } catch (e) {
         art = Article(
           id: "ART-${DateTime.now().microsecondsSinceEpoch}-${lignes.indexOf(ligne)}",
@@ -195,11 +169,10 @@ class _FactureDetailViewState extends State<FactureDetailView> {
           prixUnitaire: prixU,
         );
         await _articleService.save(art);
-        _articlesBD.add(art);
       }
 
       nouveauxAchats.add(Achat(
-        id: "ACH-${DateTime.now().microsecondsSinceEpoch}-${lignes.indexOf(ligne)}",
+        id: "ACH-${widget.facture.id}-${lignes.indexOf(ligne)}",
         factureId: widget.facture.id,
         articleId: art.id,
         quantite: qte,
@@ -208,89 +181,58 @@ class _FactureDetailViewState extends State<FactureDetailView> {
     }
 
     widget.facture.totalAchat = totalAchats;
-    widget.facture.mainDoeuvre =
-        double.tryParse(mainDoeuvreController.text) ?? 0;
+    widget.facture.mainDoeuvre = double.tryParse(mainDoeuvreController.text) ?? 0;
     widget.facture.clientId = clientFinal.id;
     widget.facture.title = travailController.text.trim();
 
     await _factureService.save(widget.facture);
     await _achatService.sauvegarderPlusieurs(nouveauxAchats);
-
-    _clientsBD = await _clientService.fetchAll();
-
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text("Enregistrement réussi"),
-          backgroundColor: AppColors.primaryGreen));
-    }
-  }
-
-  void _onPdfPressed() async {
-    await _sauvegarderDonnees();
-    final clientActuel = Client(
-      id: 'temp',
-      name: nameController.text.isEmpty ? "Client" : nameController.text,
-      phoneNumber: phoneController.text,
-    );
-    PdfService.genererEtAfficherPdf(widget.facture, clientActuel, lignes);
-  }
-
-  void _onPdfSended() async {
-    await _sauvegarderDonnees();
-    final clientActuel = Client(
-      id: 'temp',
-      name: nameController.text.isEmpty ? "Client" : nameController.text,
-      phoneNumber: phoneController.text,
-    );
-    PdfService.genererEtEnvoyerPdf(widget.facture, clientActuel, lignes);
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_isLoading)
-      return const Scaffold(
-          body: Center(
-              child: CircularProgressIndicator(color: AppColors.primaryGreen)));
+    if (_isLoading) return const Scaffold(body: Center(child: CircularProgressIndicator(color: AppColors.primaryGreen)));
 
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text("MODIFIER LA FACTURE",
-            style: TextStyle(
-                color: Colors.white,
-                fontSize: 16,
-                fontWeight: FontWeight.bold)),
-        backgroundColor: AppColors.primaryGreen,
+        title: Text(widget.facture.isProforma ? "PRO FORMA" : "FACTURE RÉELLE", 
+            style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
+        backgroundColor: widget.facture.isProforma ? Colors.orange : AppColors.primaryGreen,
         iconTheme: const IconThemeData(color: Colors.white),
         actions: [
-          IconButton(
-              icon: const Icon(Icons.save), onPressed: _sauvegarderDonnees),
-          IconButton(
-              icon: const Icon(Icons.picture_as_pdf), onPressed: _onPdfPressed),
-          IconButton(icon: const Icon(Icons.share), onPressed: _onPdfSended),
+          IconButton(icon: const Icon(Icons.save), onPressed: () async {
+            await _sauvegarderDonnees();
+            if(mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Enregistré")));
+          }),
+          IconButton(icon: const Icon(Icons.print), onPressed: () async {
+            await _sauvegarderDonnees();
+            final client = Client(id: 'tmp', name: nameController.text, phoneNumber: phoneController.text);
+            PdfService.genererEtAfficherPdf(widget.facture, client, lignes);
+          }),
+          IconButton(icon: const Icon(Icons.share), onPressed: () async {
+            await _sauvegarderDonnees();
+            final client = Client(id: 'tmp', name: nameController.text, phoneNumber: phoneController.text);
+            PdfService.genererEtEnvoyerPdf(widget.facture, client, lignes);
+          }),
         ],
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(15),
         child: Column(
           children: [
+            _buildStatusAndTypeSelectors(),
+            const SizedBox(height: 15),
             _buildProjectTitleSection(),
             const SizedBox(height: 15),
             _buildHeaderSection(),
             const SizedBox(height: 20),
             _buildTableHead(),
-            ...lignes
-                .asMap()
-                .entries
-                .map((entry) => _buildEditableRow(entry.value, entry.key)),
-            const SizedBox(height: 10),
+            ...lignes.asMap().entries.map((entry) => _buildEditableRow(entry.value, entry.key)),
             TextButton.icon(
               onPressed: _ajouterLigne,
               icon: const Icon(Icons.add_circle, color: AppColors.primaryGreen),
-              label: const Text("Ajouter une ligne d'achat",
-                  style: TextStyle(
-                      color: AppColors.primaryGreen,
-                      fontWeight: FontWeight.bold)),
+              label: const Text("Ajouter un article", style: TextStyle(color: AppColors.primaryGreen, fontWeight: FontWeight.bold)),
             ),
             const SizedBox(height: 20),
             _buildSummarySection(),
@@ -300,96 +242,91 @@ class _FactureDetailViewState extends State<FactureDetailView> {
     );
   }
 
-  Widget _buildProjectTitleSection() {
+  Widget _buildStatusAndTypeSelectors() {
+    // Logique : Si Proforma, on n'affiche que Brouillon et Envoyée
+    List<String> options = widget.facture.isProforma 
+        ? ['Brouillon', 'Envoyée'] 
+        : ['Brouillon', 'Envoyée', 'Payée'];
+
+    // Sécurité : si on bascule en Proforma alors que c'était 'Payée'
+    if (widget.facture.isProforma && widget.facture.status == 'Payée') {
+      widget.facture.status = 'Envoyée';
+    }
+
     return Container(
-      padding: const EdgeInsets.all(15),
-      decoration: BoxDecoration(
-          color: AppColors.primaryGreen.withOpacity(0.05),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: AppColors.primaryGreen.withOpacity(0.2))),
-      child: TextField(
-        controller: travailController,
-        maxLines: 2,
-        style: const TextStyle(fontWeight: FontWeight.w500),
-        decoration: const InputDecoration(
-          labelText: "TRAVAIL À RÉALISER (OBJET)",
-          labelStyle:
-              TextStyle(color: AppColors.textDark, fontWeight: FontWeight.bold),
-          border: OutlineInputBorder(),
-          filled: true,
-          fillColor: Colors.white,
-        ),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.grey.shade300)),
+      child: Column(
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text("OFFICIELLE", style: TextStyle(color: AppColors.primaryGreen, fontWeight: FontWeight.bold, fontSize: 12)),
+              Switch(
+                value: widget.facture.isProforma,
+                inactiveThumbColor: AppColors.primaryGreen,
+                activeColor: Colors.orange,
+                onChanged: (val) => setState(() => widget.facture.isProforma = val),
+              ),
+              const Text("PRO FORMA", style: TextStyle(color: Colors.orange, fontWeight: FontWeight.bold, fontSize: 12)),
+            ],
+          ),
+          const Divider(),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text("Statut :", style: TextStyle(fontWeight: FontWeight.bold)),
+              DropdownButton<String>(
+                value: widget.facture.status,
+                underline: const SizedBox(),
+                items: options.map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
+                onChanged: (val) => setState(() => widget.facture.status = val!),
+              ),
+            ],
+          ),
+        ],
       ),
+    );
+  }
+
+  Widget _buildProjectTitleSection() {
+    return TextField(
+      controller: travailController,
+      maxLines: 2,
+      decoration: const InputDecoration(labelText: "OBJET DU TRAVAIL", filled: true, fillColor: Colors.white, border: OutlineInputBorder()),
     );
   }
 
   Widget _buildHeaderSection() {
     return Container(
       padding: const EdgeInsets.all(15),
-      decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: Colors.grey.shade300),
-          boxShadow: [
-            BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 10)
-          ]),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.grey.shade300)),
       child: Column(
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text("N° : ${widget.facture.number}",
-                  style: const TextStyle(
-                      fontWeight: FontWeight.bold, color: AppColors.textDark)),
-              InkWell(
-                onTap: _choisirDate,
-                child: Row(
-                  children: [
-                    const Icon(Icons.calendar_today,
-                        size: 14, color: AppColors.primaryGreen),
-                    const SizedBox(width: 5),
-                    Text(DateFormat('dd/MM/yyyy').format(widget.facture.date),
-                        style: const TextStyle(
-                            color: AppColors.textDark,
-                            fontWeight: FontWeight.bold)),
-                  ],
-                ),
-              ),
+              Text("N° : ${widget.facture.number}", style: const TextStyle(fontWeight: FontWeight.bold)),
+              Text(DateFormat('dd/MM/yyyy').format(widget.facture.date), style: const TextStyle(fontWeight: FontWeight.bold)),
             ],
           ),
           const SizedBox(height: 15),
           Autocomplete<Client>(
-            displayStringForOption: (Client c) => c.name,
-            optionsBuilder: (textValue) => _clientsBD.where((c) =>
-                c.name.toLowerCase().contains(textValue.text.toLowerCase())),
-            onSelected: (Client c) => setState(() {
-              nameController.text = c.name;
-              phoneController.text = c.phoneNumber;
-            }),
+            optionsBuilder: (textValue) => _clientsBD.where((c) => c.name.toLowerCase().contains(textValue.text.toLowerCase())),
+            displayStringForOption: (c) => c.name,
+            onSelected: (c) => setState(() { nameController.text = c.name; phoneController.text = c.phoneNumber; }),
             fieldViewBuilder: (ctx, ctrl, node, onSub) {
-              if (nameController.text.isNotEmpty && ctrl.text.isEmpty)
-                ctrl.text = nameController.text;
+              if (ctrl.text.isEmpty && nameController.text.isNotEmpty) ctrl.text = nameController.text;
               return TextField(
                 controller: ctrl,
                 focusNode: node,
-                onChanged: (val) => nameController.text = val,
-                decoration: const InputDecoration(
-                    labelText: "Nom du Client",
-                    prefixIcon:
-                        Icon(Icons.person, color: AppColors.primaryGreen),
-                    border: OutlineInputBorder()),
+                onChanged: (v) => nameController.text = v,
+                decoration: const InputDecoration(labelText: "Client", prefixIcon: Icon(Icons.person), border: OutlineInputBorder()),
               );
             },
           ),
-          const SizedBox(height: 15),
-          TextField(
-            controller: phoneController,
-            keyboardType: TextInputType.phone,
-            decoration: const InputDecoration(
-                labelText: "Téléphone Client",
-                prefixIcon: Icon(Icons.phone, color: AppColors.primaryGreen),
-                border: OutlineInputBorder()),
-          ),
+          const SizedBox(height: 10),
+          TextField(controller: phoneController, decoration: const InputDecoration(labelText: "Téléphone", prefixIcon: Icon(Icons.phone), border: OutlineInputBorder())),
         ],
       ),
     );
@@ -397,29 +334,13 @@ class _FactureDetailViewState extends State<FactureDetailView> {
 
   Widget _buildTableHead() {
     return Container(
-      decoration: const BoxDecoration(
-          color: AppColors.primaryGreen,
-          borderRadius: BorderRadius.only(
-              topLeft: Radius.circular(8), topRight: Radius.circular(8))),
-      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
+      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 10),
+      decoration: const BoxDecoration(color: AppColors.primaryGreen, borderRadius: BorderRadius.vertical(top: Radius.circular(8))),
       child: const Row(
         children: [
-          Expanded(
-              flex: 1,
-              child: Text("Qté",
-                  style: TextStyle(
-                      color: Colors.white, fontWeight: FontWeight.bold))),
-          Expanded(
-              flex: 3,
-              child: Text("Désignation",
-                  style: TextStyle(
-                      color: Colors.white, fontWeight: FontWeight.bold))),
-          Expanded(
-              flex: 2,
-              child: Text("Prix U",
-                  textAlign: TextAlign.right,
-                  style: TextStyle(
-                      color: Colors.white, fontWeight: FontWeight.bold))),
+          Expanded(flex: 1, child: Text("Qté", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold))),
+          Expanded(flex: 3, child: Text("Désignation", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold))),
+          Expanded(flex: 2, child: Text("Prix U", textAlign: TextAlign.right, style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold))),
           SizedBox(width: 40),
         ],
       ),
@@ -428,57 +349,35 @@ class _FactureDetailViewState extends State<FactureDetailView> {
 
   Widget _buildEditableRow(LigneFacture ligne, int index) {
     return Container(
-      color: index % 2 == 0 ? Colors.white : AppColors.background,
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      decoration: BoxDecoration(color: index.isEven ? Colors.white : Colors.grey.shade50, border: Border(bottom: BorderSide(color: Colors.grey.shade200))),
       child: Row(
         children: [
+          Expanded(flex: 1, child: TextField(controller: ligne.qteController, keyboardType: TextInputType.number, textAlign: TextAlign.center, decoration: const InputDecoration(border: InputBorder.none))),
+          // AUTOCOMPLÉTION ARTICLE
           Expanded(
-              flex: 1,
-              child: TextField(
-                  controller: ligne.qteController,
-                  keyboardType: TextInputType.number,
-                  textAlign: TextAlign.center,
-                  decoration: const InputDecoration(border: InputBorder.none))),
-          Expanded(
-            flex: 3,
+            flex: 3, 
             child: Autocomplete<Article>(
-              displayStringForOption: (Article a) => a.designation,
-              optionsBuilder: (textValue) => _articlesBD.where((a) => a
-                  .designation
-                  .toLowerCase()
-                  .contains(textValue.text.toLowerCase())),
-              onSelected: (Article a) => setState(() {
+              optionsBuilder: (textValue) => _articlesBD.where((a) => a.designation.toLowerCase().contains(textValue.text.toLowerCase())),
+              displayStringForOption: (a) => a.designation,
+              onSelected: (a) => setState(() {
                 ligne.designationController.text = a.designation;
                 ligne.prixUController.text = a.prixUnitaire.toInt().toString();
                 _calculerTotaux();
               }),
               fieldViewBuilder: (ctx, ctrl, node, onSub) {
-                if (ligne.designationController.text.isNotEmpty &&
-                    ctrl.text.isEmpty)
-                  ctrl.text = ligne.designationController.text;
+                if (ctrl.text.isEmpty && ligne.designationController.text.isNotEmpty) ctrl.text = ligne.designationController.text;
                 return TextField(
                   controller: ctrl,
                   focusNode: node,
-                  onChanged: (val) => ligne.designationController.text = val,
-                  decoration: const InputDecoration(
-                      border: InputBorder.none, hintText: "Article..."),
+                  onChanged: (v) => ligne.designationController.text = v,
+                  decoration: const InputDecoration(border: InputBorder.none, hintText: "Article..."),
                 );
               },
             ),
           ),
-          Expanded(
-              flex: 2,
-              child: TextField(
-                  controller: ligne.prixUController,
-                  keyboardType: TextInputType.number,
-                  textAlign: TextAlign.right,
-                  decoration: const InputDecoration(border: InputBorder.none))),
-          IconButton(
-              icon: const Icon(Icons.remove_circle_outline,
-                  color: Colors.red, size: 20),
-              onPressed: () => setState(() {
-                    lignes.removeAt(index);
-                    _calculerTotaux();
-                  })),
+          Expanded(flex: 2, child: TextField(controller: ligne.prixUController, keyboardType: TextInputType.number, textAlign: TextAlign.right, decoration: const InputDecoration(border: InputBorder.none))),
+          IconButton(icon: const Icon(Icons.remove_circle_outline, color: Colors.red, size: 20), onPressed: () => setState(() { lignes.removeAt(index); _calculerTotaux(); })),
         ],
       ),
     );
@@ -488,60 +387,38 @@ class _FactureDetailViewState extends State<FactureDetailView> {
     return Align(
       alignment: Alignment.centerRight,
       child: Container(
-        width: 260,
+        width: 250,
         padding: const EdgeInsets.all(15),
-        decoration: BoxDecoration(
-            color: Colors.white,
-            border: Border.all(color: Colors.grey.shade200),
-            borderRadius: BorderRadius.circular(12),
-            boxShadow: [
-              BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10)
-            ]),
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10)]),
         child: Column(
           children: [
-            _rowSummary("Total Achats:", "${totalAchats.toInt()} F"),
-            const SizedBox(height: 10),
+            _rowSummary("Total Articles:", "${totalAchats.toInt()} F"),
+            const Divider(),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text("Main d'œuvre:",
-                    style: TextStyle(fontWeight: FontWeight.w500)),
-                SizedBox(
-                    width: 100,
-                    child: TextField(
-                        controller: mainDoeuvreController,
-                        textAlign: TextAlign.right,
-                        keyboardType: TextInputType.number,
-                        onChanged: (v) => _calculerTotaux(),
-                        style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.primaryGreen))),
+                const Text("Main d'œuvre:"),
+                SizedBox(width: 80, child: TextField(controller: mainDoeuvreController, textAlign: TextAlign.right, keyboardType: TextInputType.number, style: const TextStyle(fontWeight: FontWeight.bold))),
               ],
             ),
-            const Divider(height: 30),
-            _rowSummary("TOTAL GÉNÉRAL:", "${totalGeneral.toInt()} F",
-                isBold: true, color: AppColors.primaryGreen),
+            const Divider(thickness: 2),
+            _rowSummary("TOTAL GÉNÉRAL:", "${totalGeneral.toInt()} F", isBold: true, color: AppColors.primaryGreen),
           ],
         ),
       ),
     );
   }
 
-  Widget _rowSummary(String label, String value,
-      {bool isBold = false, Color? color}) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(label,
-            style: TextStyle(
-                fontWeight: isBold ? FontWeight.bold : FontWeight.normal,
-                fontSize: isBold ? 15 : 14)),
-        Text(value,
-            style: TextStyle(
-                fontWeight: FontWeight.bold,
-                color: color ?? AppColors.textDark,
-                fontSize: isBold ? 18 : 14)),
-      ],
+  Widget _rowSummary(String label, String value, {bool isBold = false, Color? color}) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(label, style: TextStyle(fontWeight: isBold ? FontWeight.bold : FontWeight.normal)),
+          Text(value, style: TextStyle(fontWeight: FontWeight.bold, color: color, fontSize: isBold ? 16 : 14)),
+        ],
+      ),
     );
   }
 }

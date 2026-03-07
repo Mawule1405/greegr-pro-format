@@ -6,11 +6,11 @@ class FactureService {
   final FactureRepository _repository = FactureRepository();
 
   // --- RÉCUPÉRATION ---
+
   Future<List<Facture>> fetchAll() async {
     return await _repository.getAll();
   }
 
-  // Logique de filtrage (Métier)
   Future<List<Facture>> filterByPeriod(int year, {int? month}) async {
     final all = await fetchAll();
     return all.where((fac) {
@@ -21,28 +21,49 @@ class FactureService {
   }
 
   // --- ACTIONS ---
+
   Future<void> save(Facture facture) async {
     await _repository.insertOrUpdate(facture);
-    debugPrint("Facture ${facture.number} enregistrée.");
+    debugPrint("Document ${facture.number} sauvegardé avec succès.");
   }
 
   Future<bool> delete(String id) async {
     try {
       await _repository.deleteWithAchats(id);
-      debugPrint("Facture $id supprimée avec succès.");
       return true;
     } catch (e) {
-      debugPrint("Erreur lors de la suppression de la facture : $e");
+      debugPrint("Erreur lors de la suppression du document $id : $e");
       return false;
     }
   }
 
-  // --- LOGIQUE DE GÉNÉRATION (Pure) ---
-  String generateInvoiceNumber() {
-    final now = DateTime.now();
-    final timestamp = "${now.year.toString().substring(2)}${_pad(now.month)}${_pad(now.day)}${_pad(now.hour)}${_pad(now.minute)}";
-    return "FAC-$timestamp";
+  Future<void> duplicate(String originalId, Facture newFacture) async {
+    try {
+      await _repository.duplicateFull(originalId, newFacture);
+    } catch (e) {
+      debugPrint("Erreur lors de la duplication : $e");
+      rethrow;
+    }
   }
 
-  String _pad(int value) => value.toString().padLeft(2, '0');
+  /// NOUVEAU : Convertit une Pro forma en Facture réelle
+  Future<void> convertToInvoice(Facture proforma) async {
+    proforma.isProforma = false;
+    proforma.number = generateUniqueNumber(isProforma: false);
+    proforma.status = "Brouillon"; // On réinitialise le cycle de vie
+    await save(proforma);
+  }
+
+  // --- UTILITAIRES DE NUMÉROTATION ---
+
+  /// Génère un numéro unique avec préfixe intelligent
+  /// [isProforma] : true -> PRO-YYMMDDHHMMSS, false -> FAC-YYMMDDHHMMSS
+  String generateUniqueNumber({bool isProforma = false}) {
+    final now = DateTime.now();
+    final prefix = isProforma ? "PRO-" : "FAC-";
+    final timestamp = "${now.year.toString().substring(2)}${_p(now.month)}${_p(now.day)}${_p(now.hour)}${_p(now.minute)}${_p(now.second)}";
+    return "$prefix$timestamp";
+  }
+
+  String _p(int n) => n.toString().padLeft(2, '0');
 }

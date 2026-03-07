@@ -4,6 +4,7 @@ import 'package:taurus_pro_format/themes/app_colors.dart';
 import 'package:taurus_pro_format/views/about_view.dart';
 import 'package:taurus_pro_format/views/article_view.dart';
 import 'package:taurus_pro_format/views/client_view.dart';
+import 'package:taurus_pro_format/views/dashboard_view.dart';
 import 'package:taurus_pro_format/views/developer.view.dart';
 import 'package:taurus_pro_format/views/facture_view.dart';
 import 'package:taurus_pro_format/views/facture_detail_view.dart';
@@ -25,116 +26,158 @@ class _HomeScreenState extends State<HomeScreen> {
   final GlobalKey<ClientViewState> _clientKey = GlobalKey<ClientViewState>();
   final GlobalKey<ArticleViewState> _articleKey = GlobalKey<ArticleViewState>();
 
-  // On réduit à 4 titres pour la navigation principale
   final List<String> _titles = [
-    'Factures',
-    'Clients',
-    'Articles ou services',
-    'Profil Entreprise',
-    'Authentification des factures'
+    'Mes Factures',
+    'Répertoire Clients',
+    'Articles & Services',
+    'Mon Profil',
   ];
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          _titles[_selectedIndex],
-          style: const TextStyle(
-            color: AppColors.textDark,
-            fontWeight: FontWeight.bold,
-            letterSpacing: 1.2,
+    return PopScope(
+      canPop: false,
+      onPopInvoked: (didPop) {
+        if (didPop) return;
+        if (_selectedIndex != 0) {
+          setState(() => _selectedIndex = 0);
+        }
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(
+            _titles[_selectedIndex],
+            style: const TextStyle(
+              color: AppColors.textDark,
+              fontWeight: FontWeight.bold,
+              letterSpacing: 1.1,
+            ),
+          ),
+          automaticallyImplyLeading: false,
+          backgroundColor: AppColors.background,
+          elevation: 0,
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.bar_chart_rounded,
+                  color: AppColors.primaryGreen, size: 28),
+              tooltip: "Tableau de Bord",
+              onPressed: () {
+                Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                        builder: (context) => const DashboardView()));
+              },
+            ),
+            PopupMenuButton<int>(
+              icon: const Icon(Icons.more_vert, color: AppColors.primaryGreen),
+              onSelected: (value) {
+                switch (value) {
+                  case 0:
+                    Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                            builder: (context) => const ScanAuthView()));
+                    break;
+                  case 1:
+                    Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                            builder: (context) => const DeveloperView()));
+                    break;
+                  case 2:
+                    Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                            builder: (context) => const AboutView()));
+                    break;
+                }
+              },
+              itemBuilder: (context) => [
+                _buildPopupItem(
+                    0, Icons.qr_code_scanner, "Scanner une facture"),
+                _buildPopupItem(1, Icons.code, "Concepteur"),
+                _buildPopupItem(2, Icons.info_outline, "À propos"),
+              ],
+            ),
+          ],
+        ),
+        body: Container(
+          color: AppColors.background,
+          child: _buildCurrentPage(),
+        ),
+
+        // BOUTON CENTRAL PERSISTANT
+        floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
+        floatingActionButton: FloatingActionButton(
+          onPressed: _createNewFacture,
+          backgroundColor: AppColors.primaryGreen,
+          elevation: 4,
+          child: const Icon(Icons.add, size: 32, color: Colors.white),
+        ),
+
+        bottomNavigationBar: BottomAppBar(
+          shape: const CircularNotchedRectangle(),
+          notchMargin: 6.0,
+          color: AppColors.surface,
+          clipBehavior: Clip.antiAlias,
+          child: SizedBox(
+            height:
+                70, // Légèrement augmenté pour ton système d'options actives
+            child: BottomNavigationBar(
+              type: BottomNavigationBarType.fixed,
+              backgroundColor: AppColors.background,
+              currentIndex: _selectedIndex,
+              selectedItemColor: AppColors.primaryGreen,
+              unselectedItemColor: AppColors.textDark.withOpacity(0.5),
+              elevation: 0,
+              onTap: (index) => setState(() => _selectedIndex = index),
+              selectedFontSize: 10,
+              unselectedFontSize: 10,
+              items: [
+                _buildNavItem(Icons.description_outlined, 'Factures'),
+                _buildNavItem(Icons.people_outline, 'Clients'),
+                _buildNavItem(Icons.inventory_2_outlined, 'Articles'),
+                _buildNavItem(Icons.person_outline, 'Profil'),
+              ],
+            ),
           ),
         ),
-        backgroundColor: AppColors.background,
-        centerTitle: false,
-        elevation: 0,
-        // AJOUT DU MENU "À PROPOS" ICI
-        actions: [
-          PopupMenuButton<int>(
-            icon: const Icon(Icons.more_vert, color: AppColors.primaryGreen),
-            onSelected: (value) {
-              if (value == 0) {
-                // Navigation vers la vue À Propos
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (context) => const AboutView()),
-                );
-              } else if (value == 1) {
-                // Navigation directe vers le profil de HELOU Komlan Mawulé [cite: 1]
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                      builder: (context) => const DeveloperView()),
-                );
-              }
-            },
-            itemBuilder: (context) => [
-              // Option 1 : À propos de l'application
-              const PopupMenuItem(
-                value: 0,
-                child: Row(
-                  children: [
-                    Icon(Icons.info_outline, color: AppColors.primaryGreen),
-                    SizedBox(width: 10),
-                    Text("À propos"),
-                  ],
-                ),
-              ),
-              // Option 2 : Profil du Développeur
-              const PopupMenuItem(
-                value: 1,
-                child: Row(
-                  children: [
-                    Icon(Icons.code, color: AppColors.primaryGreen),
-                    SizedBox(width: 10),
-                    Text("Concepteur"),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ],
       ),
-      body: Container(
-        color: AppColors.background,
-        child: _buildCurrentPage(),
-      ),
-      floatingActionButton: _buildDynamicFAB(),
-      bottomNavigationBar: BottomNavigationBar(
-        type: BottomNavigationBarType.fixed,
-        backgroundColor: AppColors.surface,
-        currentIndex: _selectedIndex,
-        selectedItemColor: AppColors.primaryGreen,
-        unselectedItemColor: AppColors.textDark.withOpacity(0.6),
-        showSelectedLabels: true,
-        showUnselectedLabels: true,
-        selectedFontSize: 12,
-        unselectedFontSize: 12,
-        onTap: (index) => setState(() => _selectedIndex = index),
-        items: [
-          _buildNavItem(Icons.description, 'Factures', 0),
-          _buildNavItem(Icons.people, 'Clients', 1),
-          _buildNavItem(Icons.inventory_2, 'Articles', 2),
-          _buildNavItem(Icons.business_center, 'Profil', 3),
-          _buildNavItem(Icons.security_update_outlined, 'Scan', 4)
+    );
+  }
+
+  // --- Helpers ---
+
+  PopupMenuItem<int> _buildPopupItem(int value, IconData icon, String text) {
+    return PopupMenuItem(
+      value: value,
+      child: Row(
+        children: [
+          Icon(icon, color: AppColors.primaryGreen, size: 22),
+          const SizedBox(width: 12),
+          Text(text,
+              style:
+                  const TextStyle(fontSize: 15, fontWeight: FontWeight.w500)),
         ],
       ),
     );
   }
 
-  BottomNavigationBarItem _buildNavItem(
-      IconData icon, String label, int index) {
+  // TON SYSTÈME D'OPTION ACTIVE (RESTAURÉ ET OPTIMISÉ)
+  BottomNavigationBarItem _buildNavItem(IconData icon, String label) {
     return BottomNavigationBarItem(
       label: label,
-      icon: Icon(icon),
+      icon: Padding(
+        padding: const EdgeInsets.only(bottom: 4.0),
+        child: Icon(icon),
+      ),
       activeIcon: Container(
-        padding: const EdgeInsets.all(8),
+        padding: const EdgeInsets.all(6),
         decoration: const BoxDecoration(
           color: AppColors.primaryGreen,
           shape: BoxShape.circle,
         ),
-        child: Icon(icon, color: Colors.white, size: 20),
+        child: Icon(icon, color: Colors.white, size: 18),
       ),
     );
   }
@@ -147,13 +190,12 @@ class _HomeScreenState extends State<HomeScreen> {
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
               return const Center(
-                child: CircularProgressIndicator(color: AppColors.primaryGreen),
-              );
+                  child:
+                      CircularProgressIndicator(color: AppColors.primaryGreen));
             }
             return FactureView(
-              factures: snapshot.data ?? [],
-              activeColor: AppColors.primaryGreen,
-            );
+                factures: snapshot.data ?? [],
+                activeColor: AppColors.primaryGreen);
           },
         );
       case 1:
@@ -162,65 +204,26 @@ class _HomeScreenState extends State<HomeScreen> {
         return ArticleView(key: _articleKey);
       case 3:
         return const ProfileView();
-      case 4:
-        return const ScanAuthView();
       default:
         return const SizedBox();
     }
   }
 
-  Widget? _buildDynamicFAB() {
-    // Le FAB n'apparaît plus sur le profil (index 3)
-    if (_selectedIndex >= 3) return null;
-
-    String label = "";
-    IconData icon = Icons.add;
-
-    switch (_selectedIndex) {
-      case 0:
-        label = "Facture";
-        icon = Icons.post_add;
-        break;
-      case 1:
-        label = "Client";
-        icon = Icons.person_add;
-        break;
-      case 2:
-        label = "Article";
-        icon = Icons.add_business;
-        break;
-    }
-
-    return FloatingActionButton.extended(
-      onPressed: () {
-        if (_selectedIndex == 0) {
-          final nouvelleFacture = Facture(
-            id: DateTime.now().millisecondsSinceEpoch.toString(),
-            number: _factureService.generateInvoiceNumber(),
-            title: "Nouvelle Facture",
-            date: DateTime.now(),
-            totalAchat: 0,
-            mainDoeuvre: 0,
-            clientId: "",
-          );
-
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (context) => FactureDetailView(facture: nouvelleFacture),
-            ),
-          ).then((_) => setState(() {}));
-        } else if (_selectedIndex == 1) {
-          _clientKey.currentState?.showClientForm();
-        } else if (_selectedIndex == 2) {
-          _articleKey.currentState?.showArticleForm();
-        }
-      },
-      label: Text(label,
-          style: const TextStyle(
-              color: Colors.white, fontWeight: FontWeight.bold)),
-      icon: Icon(icon, color: Colors.white),
-      backgroundColor: AppColors.primaryGreen,
+  void _createNewFacture() {
+    final nouvelleFacture = Facture(
+      id: DateTime.now().millisecondsSinceEpoch.toString(),
+      number: _factureService.generateUniqueNumber(),
+      title: "Nouvelle Facture",
+      date: DateTime.now(),
+      totalAchat: 0,
+      mainDoeuvre: 0,
+      clientId: "",
     );
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+          builder: (context) => FactureDetailView(facture: nouvelleFacture)),
+    ).then((_) => setState(() {}));
   }
 }

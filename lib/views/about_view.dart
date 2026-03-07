@@ -29,25 +29,33 @@ class AboutView extends StatelessWidget {
             }),
             const SizedBox(height: 15),
             Text(
-              "TProFormat",
+              "NEBI",
               style: TextStyle(
-                  fontSize: 28, fontWeight: FontWeight.bold, color: grey),
+                  fontSize: 32,
+                  fontWeight: FontWeight.bold,
+                  color: grey,
+                  letterSpacing: 2),
             ),
-            const Text("Version 1.0.0", style: TextStyle(color: Colors.grey)),
+            const Text("Facturez sans effort",
+                style: TextStyle(
+                    color: AppColors.primaryGreen,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 14)),
+            const Text("Version 1.2.0", style: TextStyle(color: Colors.grey)),
             const SizedBox(height: 25),
 
-            // --- SECTION 1 : HISTOIRE & ÉVOLUTION ---
-            _buildSectionTitle("HISTOIRE & ÉVOLUTION"),
+            // --- SECTION 1 : HISTOIRE & CONCEPT ---
+            _buildSectionTitle("CONCEPT & ÉVOLUTION"),
             const SizedBox(height: 15),
             Text(
-              "À l'origine, cette application a été conçue comme une solution propriétaire exclusive pour le compte de GEEGR (Groupe d'Expertise en Électricité Générale et Rebobinage). Elle visait à digitaliser la gestion technique de leurs interventions.",
+              "NEBI, acronyme de Next Billing (La facturation de demain), est l'évolution naturelle d'une solution initialement conçue pour le Groupe GEEGR. Notre mission est de simplifier le cycle de facturation des entrepreneurs.",
               textAlign: TextAlign.justify,
               style: TextStyle(
                   fontSize: 14, color: grey.withOpacity(0.9), height: 1.5),
             ),
             const SizedBox(height: 10),
             Text(
-              "Face à son efficacité, l'outil a été entièrement retravaillé et optimisé pour devenir une application tout public. Aujourd'hui, TProFormat offre à tout professionnel une plateforme robuste pour transformer des prestations de services en documents formels et élégants.",
+              "Passant d'un outil propriétaire à une plateforme universelle, NEBI permet aujourd'hui à tout professionnel de transformer ses prestations en documents officiels, élégants et sécurisés en quelques secondes.",
               textAlign: TextAlign.justify,
               style: TextStyle(
                   fontSize: 14, color: grey.withOpacity(0.9), height: 1.5),
@@ -56,27 +64,18 @@ class AboutView extends StatelessWidget {
             const Divider(height: 50, thickness: 1),
 
             // --- SECTION 2 : FONCTIONNEMENT DÉTAILLÉ ---
-            _buildSectionTitle("FONCTIONNEMENT DE L'APPLICATION"),
+            _buildSectionTitle("FONCTIONNALITÉS CLÉS"),
             const SizedBox(height: 15),
-            _buildStepInfo(
-                Icons.person_add_alt_1_outlined,
-                "1. Gestion des Tiers",
-                "Enregistrez vos clients une seule fois. L'application mémorise les coordonnées pour automatiser vos futures factures."),
-            _buildStepInfo(
-                Icons.inventory_2_outlined,
-                "2. Catalogue d'Articles",
-                "Créez votre base de produits ou services avec leurs prix unitaires. La sélection lors de la facturation devient instantanée."),
-            _buildStepInfo(
-                Icons.calculate_outlined,
-                "3. Génération Intelligente",
-                "Composez votre facture en quelques clics. TProFormat calcule automatiquement les totaux, remises et taxes en temps réel."),
-            _buildStepInfo(
-                Icons.picture_as_pdf_outlined,
-                "4. Export Professionnel",
-                "Transformez vos saisies en un document PDF formaté, prêt à être partagé via WhatsApp ou Email avec une mise en page soignée."),
-
-            _buildStepInfo(Icons.security_outlined, "5. Contrôle d'Intégrité",
-                "Chaque facture possède un QR Code unique incluant une signature numérique. Scannez-le pour vérifier que les montants et numéros n'ont pas été modifiés après la génération du PDF."),
+            _buildStepInfo(Icons.description_outlined, "PRO FORMA & DÉFINITIVE",
+                "Gérez vos devis avec les factures Pro Forma et convertissez-les d'un clic en factures Définitives."),
+            _buildStepInfo(Icons.copy_all_outlined, "Duplication Rapide",
+                "Gagnez un temps précieux en dupliquant vos factures existantes pour vos clients récurrents. Ne repartez plus jamais de zéro."),
+            _buildStepInfo(Icons.calculate_outlined, "Calculs Automatisés",
+                "Totaux, écriture en lettre, numérotation : NEBI traite les données en temps réel pour garantir une précision comptable irréprochable."),
+            _buildStepInfo(Icons.security_outlined, "QR Code de Sécurité",
+                "Chaque PDF généré inclut une signature numérique unique. Scannez le QR Code pour certifier l'authenticité de vos montants."),
+            _buildStepInfo(Icons.share_outlined, "Partage Instantané",
+                "Exportez vos documents au format PDF professionnel et partagez-les directement via WhatsApp, Email, etc..."),
 
             const Divider(height: 50, thickness: 1),
 
@@ -93,18 +92,20 @@ class AboutView extends StatelessWidget {
               child: Column(
                 children: [
                   _buildDataInfoItem(Icons.storage_rounded, "Stockage Local",
-                      "Vos données sont stockées exclusivement sur votre appareil."),
+                      "Vos données restent sur votre téléphone. Aucune synchronisation forcée."),
                   const SizedBox(height: 12),
-                  _buildDataInfoItem(Icons.cloud_off_rounded, "Mode Hors-ligne",
-                      "Fonctionne sans connexion internet pour une totale autonomie."),
+                  _buildDataInfoItem(
+                      Icons.cloud_off_rounded,
+                      "Autonomie Totale",
+                      "L'application fonctionne à 100% sans connexion internet."),
                   const SizedBox(height: 12),
-                  _buildDataInfoItem(Icons.security_rounded, "Confidentialité",
-                      "Aucun transfert de données personnelles vers des serveurs tiers."),
+                  _buildDataInfoItem(
+                      Icons.no_encryption_gmailerrorred_rounded,
+                      "Zéro Transfert",
+                      "Nous ne collectons pas vos données clients ni vos chiffres d'affaires."),
                 ],
               ),
             ),
-
-            // Dans AboutView.dart, remplace la section développeur par :
 
             const Divider(height: 60),
 
@@ -137,7 +138,7 @@ class AboutView extends StatelessWidget {
             ),
 
             const SizedBox(height: 40),
-            const Text("© 2026 TAURUS PRO FORMAT",
+            const Text("© 2026 NEBI - NEXT BILLING",
                 style: TextStyle(
                     fontSize: 11,
                     color: Colors.grey,
@@ -156,11 +157,17 @@ class AboutView extends StatelessWidget {
   // Helper pour les étapes de fonctionnement
   Widget _buildStepInfo(IconData icon, String title, String text) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 15),
+      padding: const EdgeInsets.only(bottom: 20),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, color: AppColors.primaryGreen, size: 22),
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+                color: AppColors.primaryGreen.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(10)),
+            child: Icon(icon, color: AppColors.primaryGreen, size: 22),
+          ),
           const SizedBox(width: 15),
           Expanded(
             child: Column(
@@ -181,7 +188,6 @@ class AboutView extends StatelessWidget {
     );
   }
 
-  // Helpers existants (titre de section, badges, etc.)
   Widget _buildSectionTitle(String title) {
     return Align(
       alignment: Alignment.centerLeft,
@@ -215,36 +221,6 @@ class AboutView extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-
-  Widget _buildContactItem(IconData icon, String text) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Icon(icon, size: 18, color: AppColors.primaryGreen),
-        const SizedBox(width: 10),
-        Text(text,
-            style: const TextStyle(
-                color: AppColors.textDark,
-                fontWeight: FontWeight.w500,
-                fontSize: 14)),
-      ],
-    );
-  }
-
-  Widget _buildTechBadge(String label) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(
-        color: AppColors.primaryGreen.withOpacity(0.1),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Text(label,
-          style: const TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.bold,
-              color: AppColors.primaryGreen)),
     );
   }
 }

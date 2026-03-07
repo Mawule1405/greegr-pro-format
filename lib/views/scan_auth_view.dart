@@ -1,5 +1,7 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import '../services/security_service.dart';
@@ -11,155 +13,247 @@ class ScanAuthView extends StatefulWidget {
   State<ScanAuthView> createState() => _ScanAuthViewState();
 }
 
-class _ScanAuthViewState extends State<ScanAuthView> {
-  bool isScanning = true;
+class _ScanAuthViewState extends State<ScanAuthView> with WidgetsBindingObserver {
+  bool isScanning = false;
+  bool _hasCameraPermission = false;
+  // Ajout d'un flag pour éviter les boucles de setState
+  bool _isCheckingStatus = false;
 
-  // --- LOGIQUE DE VÉRIFICATION ---
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _checkPermissionStatus();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  // TRÈS IMPORTANT : Détecte le retour de l'utilisateur après qu'il soit allé dans les réglages
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _checkPermissionStatus();
+    }
+  }
+
+  Future<void> _checkPermissionStatus() async {
+    if (_isCheckingStatus) return;
+    _isCheckingStatus = true;
+
+    final status = await Permission.camera.status;
+    
+    if (mounted) {
+      setState(() {
+        _hasCameraPermission = status.isGranted;
+        isScanning = status.isGranted;
+        _isCheckingStatus = false;
+      });
+    }
+  }
+
+  Future<void> _requestPermission() async {
+    // 1. On vérifie d'abord l'état actuel
+    var status = await Permission.camera.status;
+
+    // 2. Si c'est déjà bloqué définitivement, on n'essaie même pas de demander, 
+    // on envoie direct aux réglages.
+    if (status.isPermanentlyDenied) {
+      await openAppSettings();
+      return;
+    }
+
+    // 3. Sinon, on demande normalement
+    status = await Permission.camera.request();
+
+    if (status.isGranted) {
+      setState(() {
+        _hasCameraPermission = true;
+        isScanning = true;
+      });
+    } else if (status.isPermanentlyDenied) {
+      // Cas où il vient de cliquer sur "Ne plus demander"
+      await openAppSettings();
+    }
+  }
+
+  // --- LOGIQUE DE VÉRIFICATION DU CODE (Inchangée) ---
   Future<void> _verifierCode(String code) async {
     setState(() => isScanning = false);
-
     try {
-      // Le format attendu : Numéro|Montant|UserKey|Signature
       final parts = code.split('|');
-      if (parts.length != 4) throw Exception("Format de QR Code invalide");
+      if (parts.length != 4) throw Exception("Format invalide");
 
       final String numero = parts[0];
       final String montant = parts[1];
       final String keyRecue = parts[2];
       final String signatureRecue = parts[3];
 
-      // 1. Récupérer ma propre clé locale
       final String maCleLocale = await SecurityService.getOrCreateUserKey();
-
-      // 2. Recalculer la signature avec les données reçues
-      // Note: On utilise le même "salt" que dans le PdfService
       const String salt = "TAURUS_PRO_SECURE_2026";
       final bytes = utf8.encode("$numero|$montant" + keyRecue + salt);
-      final String signatureCalculee =
-          sha256.convert(bytes).toString().substring(0, 16);
+      final String signatureCalculee = sha256.convert(bytes).toString().substring(0, 16);
 
-      // 3. Comparaison
       if (signatureRecue == signatureCalculee) {
         bool estMaFacture = (keyRecue == maCleLocale);
         _afficherResultat(
           success: true,
-          titre: estMaFacture
-              ? "Authenticité Confirmée"
-              : "Facture Externe Valide",
+          titre: estMaFacture ? "Authenticité Confirmée" : "Facture Externe Valide",
           message: "Facture N° $numero\nMontant: $montant FCFA\n\n" +
-              (estMaFacture
-                  ? "Ce document a été généré sur cet appareil."
-                  : "Document valide provenant d'un autre terminal Taurus."),
+              (estMaFacture ? "Générée sur cet appareil." : "Document Taurus valide."),
           color: estMaFacture ? Colors.green : Colors.blue,
         );
       } else {
-        _afficherResultat(
-          success: false,
-          titre: "ALERTE : Document Non Valide",
-          message:
-              "La signature numérique ne correspond pas aux données. Ce document a peut-être été modifié manuellement.",
-          color: Colors.red,
-        );
+        throw Exception("Signature invalide");
       }
     } catch (e) {
       _afficherResultat(
         success: false,
-        titre: "Erreur de Lecture",
-        message:
-            "Ce QR Code n'est pas un format reconnu par Taurus Pro Format.",
-        color: Colors.orange,
+        titre: "Erreur",
+        message: "QR Code non reconnu ou modifié.",
+        color: Colors.red,
       );
     }
   }
 
-  void _afficherResultat(
-      {required bool success,
-      required String titre,
-      required String message,
-      required Color color}) {
-    showModalBottomSheet(
-      context: context,
-      isDismissible: false,
-      shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (context) => Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(success ? Icons.check_circle : Icons.warning,
-                color: color, size: 60),
-            const SizedBox(height: 16),
-            Text(titre,
-                style: TextStyle(
-                    fontSize: 18, fontWeight: FontWeight.bold, color: color)),
-            const SizedBox(height: 10),
-            Text(message,
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 14)),
-            const SizedBox(height: 20),
-            ElevatedButton(
-              onPressed: () {
-                Navigator.pop(context);
-                setState(() => isScanning = true);
+  @override
+  Widget build(BuildContext context) {
+    // Si pas de permission, on affiche une vue explicative
+    if (!_hasCameraPermission) {
+      return Scaffold(
+        backgroundColor: Colors.black,
+        body: _buildPermissionDeniedView(),
+      );
+    }
+
+    return Scaffold(
+      body: Stack(
+        children: [
+          if (isScanning)
+            MobileScanner(
+              controller: MobileScannerController(
+                facing: CameraFacing.back,
+                torchEnabled: false,
+              ),
+              onDetect: (capture) {
+                final List<Barcode> barcodes = capture.barcodes;
+                for (final barcode in barcodes) {
+                  if (barcode.rawValue != null) {
+                    _verifierCode(barcode.rawValue!);
+                    break;
+                  }
+                }
               },
-              style: ElevatedButton.styleFrom(backgroundColor: color),
-              child: const Text("Scanner à nouveau",
-                  style: TextStyle(color: Colors.white)),
             ),
-          ],
-        ),
+          _buildOverlay(),
+          // Bouton retour au cas où
+          Positioned(
+            top: 40,
+            left: 20,
+            child: CircleAvatar(
+              backgroundColor: Colors.black54,
+              child: IconButton(
+                icon: const Icon(Icons.arrow_back, color: Colors.white),
+                onPressed: () => Navigator.pop(context),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return Stack(
-      children: [
-        if (isScanning)
-          MobileScanner(
-            onDetect: (capture) {
-              final List<Barcode> barcodes = capture.barcodes;
-              for (final barcode in barcodes) {
-                if (barcode.rawValue != null) {
-                  _verifierCode(barcode.rawValue!);
-                  break;
-                }
-              }
-            },
+  Widget _buildPermissionDeniedView() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(40),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const Icon(Icons.camera_alt, size: 80, color: Colors.redAccent),
+          const SizedBox(height: 24),
+          const Text(
+            "Caméra bloquée",
+            style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.white),
           ),
+          const SizedBox(height: 16),
+          const Text(
+            "Le scan ne peut pas fonctionner sans accès à l'appareil photo.\n\nCliquez sur le bouton ci-dessous puis activez la caméra dans 'Autorisations'.",
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Colors.white70, fontSize: 15),
+          ),
+          const SizedBox(height: 32),
+          ElevatedButton.icon(
+            onPressed: _requestPermission,
+            icon: const Icon(Icons.settings),
+            label: const Text("OUVRIR LES RÉGLAGES"),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.blue,
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
-        // Overlay de scan amélioré
-        Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                width: 250,
-                height: 250,
-                decoration: BoxDecoration(
-                  border: Border.all(color: Colors.white, width: 2),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-              const SizedBox(height: 20),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                decoration: BoxDecoration(
-                  color: Colors.black54,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: const Text(
-                  "Alignez le QR Code dans le cadre",
-                  style: TextStyle(color: Colors.white, fontSize: 12),
-                ),
-              ),
-            ],
+  Widget _buildOverlay() {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Container(
+            width: 260, height: 260,
+            decoration: BoxDecoration(
+              border: Border.all(color: Colors.blueAccent, width: 3),
+              borderRadius: BorderRadius.circular(20),
+            ),
           ),
+          const SizedBox(height: 30),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+            decoration: BoxDecoration(color: Colors.black87, borderRadius: BorderRadius.circular(30)),
+            child: const Text("Scannez le QR Code Taurus", style: TextStyle(color: Colors.white, fontWeight: FontWeight.w500)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _afficherResultat({required bool success, required String titre, required String message, required Color color}) {
+    showModalBottomSheet(
+      context: context,
+      isDismissible: false,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(25))),
+      builder: (context) => Container(
+        padding: const EdgeInsets.all(30),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(success ? Icons.verified : Icons.error, color: color, size: 70),
+            const SizedBox(height: 15),
+            Text(titre, style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: color)),
+            const SizedBox(height: 12),
+            Text(message, textAlign: TextAlign.center, style: const TextStyle(fontSize: 16)),
+            const SizedBox(height: 25),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: () {
+                  Navigator.pop(context);
+                  setState(() => isScanning = true);
+                },
+                style: ElevatedButton.styleFrom(backgroundColor: color, padding: const EdgeInsets.symmetric(vertical: 15)),
+                child: const Text("CONTINUER", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+              ),
+            ),
+          ],
         ),
-      ],
+      ),
     );
   }
 }

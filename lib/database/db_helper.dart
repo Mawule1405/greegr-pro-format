@@ -18,7 +18,7 @@ class DBHelper {
     String path = join(await getDatabasesPath(), 't_pro_format.db');
     return await openDatabase(
       path,
-      version: 4,
+      version: 5, // PASSAGE À LA VERSION 5
       onCreate: (db, version) async {
         // Table Articles
         await db.execute('''
@@ -38,7 +38,7 @@ class DBHelper {
           )
         ''');
 
-        // Table Factures
+        // Table Factures (AJOUT DU CHAMP STATUS ICI)
         await db.execute('''
           CREATE TABLE factures(
             id TEXT PRIMARY KEY,
@@ -48,11 +48,13 @@ class DBHelper {
             totalAchat REAL,
             mainDoeuvre REAL,
             clientId TEXT,
+            status TEXT DEFAULT 'Brouillon',
+            isProforma INTEGER DEFAULT 0, -- 0 = FActure, 1 = Pro forma
             FOREIGN KEY (clientId) REFERENCES clients (id)
           )
         ''');
 
-        // Table Achats (Lignes de facture)
+        // Table Achats
         await db.execute('''
           CREATE TABLE achats(
             id TEXT PRIMARY KEY,
@@ -65,25 +67,40 @@ class DBHelper {
           )
         ''');
 
-        // --- NOUVELLE TABLE : Company ---
+        // Table Company
         await db.execute('''
-  CREATE TABLE company(
-    id INTEGER PRIMARY KEY CHECK (id = 1),
-    name TEXT,
-    subtitle TEXT,
-    description TEXT, 
-    managerName TEXT,
-    phone TEXT,
-    address TEXT,
-    countryCode TEXT,
-    logoPath TEXT,
-    signaturePath TEXT, 
-    headerImage1 TEXT,
-    headerImage2 TEXT,
-    primaryColor TEXT, 
-    secondaryColor TEXT 
-  )
-''');
+          CREATE TABLE company(
+            id INTEGER PRIMARY KEY CHECK (id = 1),
+            name TEXT,
+            subtitle TEXT,
+            description TEXT, 
+            managerName TEXT,
+            phone TEXT,
+            address TEXT,
+            countryCode TEXT,
+            logoPath TEXT,
+            signaturePath TEXT, 
+            headerImage1 TEXT,
+            headerImage2 TEXT,
+            primaryColor TEXT, 
+            secondaryColor TEXT 
+          )
+        ''');
+      },
+      // GESTION DE LA MIGRATION POUR LES ANCIENS UTILISATEURS
+      onUpgrade: (db, oldVersion, newVersion) async {
+        if (oldVersion < 5) {
+          await db.execute(
+              "ALTER TABLE factures ADD COLUMN status TEXT DEFAULT 'Brouillon'");
+          print(
+              "Base de données migrée vers la version 5 : Ajout de la colonne status");
+        }
+        if (oldVersion < 6) {
+          await db.execute(
+              "ALTER TABLE factures ADD COLUMN isProforma INTEGER DEFAULT 0");
+          print(
+              "Base de données migrée vers la version 6 : Ajout de isProforma");
+        }
       },
     );
   }
